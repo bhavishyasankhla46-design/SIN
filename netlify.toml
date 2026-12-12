@@ -1,0 +1,25 @@
+# ==============================================================================
+# VELZORA — Netlify Deployment Configuration (Next.js App Router)
+# Uses @netlify/plugin-nextjs (OpenNext runtime) for SSR, Server Actions,
+# API route handlers, and raw-body Razorpay webhook verification.
+# ==============================================================================
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"

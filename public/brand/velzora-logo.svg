@@ -1,0 +1,9 @@
+<svg width="236" height="36" viewBox="0 0 236 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VELZORA">
+  <path d="M4 6L15 30L26 6" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4"/>
+  <path d="M58 6H40V30H58M40 18H54" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M72 6V30H89" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M102 6H122L102 30H122" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4"/>
+  <path d="M148 6C141.373 6 136 11.3726 136 18C136 24.6274 141.373 30 148 30C154.627 30 160 24.6274 160 18C160 11.3726 154.627 6 148 6Z" stroke="#0B0908" stroke-width="2.35"/>
+  <path d="M174 30V6H186C189.866 6 193 9.13401 193 13C193 16.866 189.866 20 186 20H174M183.5 20L195 30" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M208 30L220 6L232 30M212.5 21.5H227.5" stroke="#0B0908" stroke-width="2.35" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="4"/>
+</svg>

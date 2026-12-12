@@ -1,0 +1,12 @@
+# AgentFlow — Pinned Python Dependencies (Python 3.11+)
+streamlit==1.44.1
+pymongo==4.11.3
+pydantic==2.10.6
+openai==1.68.2
+pandas==2.2.3
+plotly==6.0.1
+python-dotenv==1.1.0
+bcrypt==4.3.0
+pytest==8.3.5
+pillow==11.1.0
+pypdf==5.4.0

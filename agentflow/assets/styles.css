@@ -1,0 +1,603 @@
+/* ==========================================================================
+   AgentFlow Design System
+   Theme: Black + Neon (Premium, Minimal Glow, Consistent Across Every Page)
+   ========================================================================== */
+
+:root {
+  --af-bg: #080B13;
+  --af-surface: #111827;
+  --af-surface-elevated: #161F33;
+  --af-cyan: #24E6D0;
+  --af-purple: #9B5CFF;
+  --af-text: #F8FAFC;
+  --af-muted: #A5AFC0;
+  --af-border: #263247;
+  --af-success: #22C55E;
+  --af-warning: #F59E0B;
+  --af-danger: #EF4444;
+  --af-glow-cyan: rgba(36, 230, 208, 0.14);
+  --af-glow-purple: rgba(155, 92, 255, 0.14);
+  --af-radius-sm: 8px;
+  --af-radius-md: 12px;
+  --af-radius-lg: 16px;
+  --af-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --af-font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+}
+
+/* --------------------------------------------------------------------------
+   Global App Shell & Typography
+   -------------------------------------------------------------------------- */
+html,
+body,
+[data-testid="stAppViewContainer"] {
+  background-color: var(--af-bg);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+}
+
+[data-testid="stAppViewContainer"] > .main {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(36, 230, 208, 0.05), transparent 36%),
+    radial-gradient(circle at 88% 8%, rgba(155, 92, 255, 0.05), transparent 38%),
+    var(--af-bg);
+}
+
+.block-container {
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+  max-width: 1200px;
+}
+
+header[data-testid="stHeader"] {
+  background-color: rgba(8, 11, 19, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--af-border);
+}
+
+[data-testid="stSidebar"] {
+  background-color: #0B101B;
+  border-right: 1px solid var(--af-border);
+}
+
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
+  border-radius: var(--af-radius-sm);
+  border: 1px solid transparent;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {
+  background-color: var(--af-surface);
+  border-color: var(--af-border);
+}
+
+h1, h2, h3, h4 {
+  color: var(--af-text);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+p, li, span, label {
+  color: var(--af-text);
+}
+
+.af-muted {
+  color: var(--af-muted);
+}
+
+.af-mono {
+  font-family: var(--af-font-mono);
+}
+
+.af-gradient-text {
+  background: linear-gradient(90deg, var(--af-cyan) 0%, var(--af-purple) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* --------------------------------------------------------------------------
+   Section Headers & Hero Surfaces
+   -------------------------------------------------------------------------- */
+.af-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin: 1.5rem 0 1rem 0;
+  border-bottom: 1px solid var(--af-border);
+}
+
+.af-section-eyebrow {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--af-cyan);
+  margin-bottom: 0.25rem;
+}
+
+.af-section-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--af-text);
+}
+
+.af-section-subtitle {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.9rem;
+  color: var(--af-muted);
+}
+
+.af-hero {
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 16, 27, 0.98) 100%);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-lg);
+  padding: 1.75rem;
+  box-shadow: 0 0 28px rgba(36, 230, 208, 0.06), 0 0 32px rgba(155, 92, 255, 0.05);
+  margin-bottom: 1.5rem;
+}
+
+.af-hero-tagline {
+  font-size: 1.05rem;
+  color: var(--af-muted);
+  margin: 0.5rem 0 0 0;
+}
+
+/* --------------------------------------------------------------------------
+   Cards & KPI Tiles
+   -------------------------------------------------------------------------- */
+.af-card {
+  background-color: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  padding: 1.25rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.af-card:hover {
+  border-color: rgba(36, 230, 208, 0.4);
+  box-shadow: 0 0 18px var(--af-glow-cyan);
+}
+
+.af-card-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--af-text);
+  margin: 0 0 0.4rem 0;
+}
+
+.af-card-body {
+  font-size: 0.88rem;
+  color: var(--af-muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.af-kpi-card {
+  background-color: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  padding: 1.1rem 1.2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.af-kpi-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--af-cyan), var(--af-purple));
+  opacity: 0.75;
+}
+
+.af-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.af-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--af-muted);
+}
+
+.af-kpi-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--af-text);
+  font-variant-numeric: tabular-nums;
+  margin: 0.45rem 0 0.25rem 0;
+  line-height: 1.15;
+}
+
+.af-kpi-delta {
+  font-size: 0.8rem;
+  color: var(--af-muted);
+}
+
+.af-kpi-delta--positive {
+  color: var(--af-cyan);
+}
+
+.af-kpi-delta--negative {
+  color: var(--af-danger);
+}
+
+/* --------------------------------------------------------------------------
+   Badges: Status, Priority & DEMO
+   -------------------------------------------------------------------------- */
+.af-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--af-border);
+  background-color: rgba(17, 24, 39, 0.9);
+  color: var(--af-text);
+  white-space: nowrap;
+}
+
+.af-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+/* Status variants */
+.af-badge--active,
+.af-badge--configured,
+.af-badge--resolved {
+  color: var(--af-cyan);
+  border-color: rgba(36, 230, 208, 0.45);
+  background-color: rgba(36, 230, 208, 0.1);
+}
+
+.af-badge--pending,
+.af-badge--paused,
+.af-badge--planned {
+  color: var(--af-warning);
+  border-color: rgba(245, 158, 11, 0.45);
+  background-color: rgba(245, 158, 11, 0.1);
+}
+
+.af-badge--error,
+.af-badge--missing,
+.af-badge--failed {
+  color: var(--af-danger);
+  border-color: rgba(239, 68, 68, 0.45);
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.af-badge--idle,
+.af-badge--neutral {
+  color: var(--af-muted);
+  border-color: var(--af-border);
+  background-color: rgba(165, 175, 192, 0.08);
+}
+
+/* Priority variants */
+.af-badge--low {
+  color: var(--af-muted);
+  border-color: var(--af-border);
+  background-color: rgba(165, 175, 192, 0.08);
+}
+
+.af-badge--medium {
+  color: var(--af-cyan);
+  border-color: rgba(36, 230, 208, 0.4);
+  background-color: rgba(36, 230, 208, 0.08);
+}
+
+.af-badge--high {
+  color: var(--af-warning);
+  border-color: rgba(245, 158, 11, 0.45);
+  background-color: rgba(245, 158, 11, 0.1);
+}
+
+.af-badge--critical {
+  color: var(--af-danger);
+  border-color: rgba(239, 68, 68, 0.5);
+  background-color: rgba(239, 68, 68, 0.12);
+}
+
+/* DEMO badge for illustrative examples */
+.af-badge--demo {
+  color: #E9D5FF;
+  border-color: rgba(155, 92, 255, 0.6);
+  background: linear-gradient(90deg, rgba(36, 230, 208, 0.14), rgba(155, 92, 255, 0.22));
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+.stButton > button {
+  background-color: var(--af-surface);
+  color: var(--af-text);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+
+.stButton > button:hover {
+  border-color: var(--af-cyan);
+  color: var(--af-text);
+  box-shadow: 0 0 14px var(--af-glow-cyan);
+}
+
+.stButton > button[kind="primary"] {
+  background: linear-gradient(90deg, rgba(36, 230, 208, 0.18), rgba(155, 92, 255, 0.22));
+  border: 1px solid var(--af-cyan);
+  color: var(--af-text);
+}
+
+.stButton > button[kind="primary"]:hover {
+  box-shadow: 0 0 18px var(--af-glow-cyan), 0 0 18px var(--af-glow-purple);
+}
+
+/* --------------------------------------------------------------------------
+   Inputs & Form Controls
+   -------------------------------------------------------------------------- */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+  background-color: var(--af-surface);
+  color: var(--af-text);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+}
+
+[data-testid="stTextInput"] input:focus,
+[data-testid="stTextArea"] textarea:focus,
+[data-testid="stNumberInput"] input:focus {
+  border-color: var(--af-cyan);
+  box-shadow: 0 0 0 1px var(--af-cyan), 0 0 12px var(--af-glow-cyan);
+}
+
+/* --------------------------------------------------------------------------
+   Tables
+   -------------------------------------------------------------------------- */
+.af-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  background-color: var(--af-surface);
+}
+
+.af-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.af-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--af-muted);
+  border-bottom: 1px solid var(--af-border);
+  background-color: rgba(8, 11, 19, 0.55);
+}
+
+.af-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(38, 50, 71, 0.55);
+  color: var(--af-text);
+}
+
+.af-table tr:last-child td {
+  border-bottom: none;
+}
+
+[data-testid="stDataFrame"] {
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Loading States & Skeletons
+   -------------------------------------------------------------------------- */
+@keyframes afPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.af-skeleton {
+  background: linear-gradient(90deg, var(--af-surface) 0%, var(--af-surface-elevated) 50%, var(--af-surface) 100%);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+  height: 1rem;
+  animation: afPulse 1.6s ease-in-out infinite;
+}
+
+.af-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(36, 230, 208, 0.35);
+  background-color: rgba(36, 230, 208, 0.08);
+  color: var(--af-cyan);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+   Notifications & Callouts
+   -------------------------------------------------------------------------- */
+.af-notice {
+  border: 1px solid var(--af-border);
+  border-left: 3px solid var(--af-cyan);
+  border-radius: var(--af-radius-sm);
+  background-color: var(--af-surface);
+  padding: 0.9rem 1.1rem;
+  font-size: 0.9rem;
+  color: var(--af-text);
+  margin: 0.75rem 0;
+}
+
+.af-notice--info {
+  border-left-color: var(--af-cyan);
+}
+
+.af-notice--success {
+  border-left-color: var(--af-success);
+}
+
+.af-notice--warning {
+  border-left-color: var(--af-warning);
+}
+
+.af-notice--error {
+  border-left-color: var(--af-danger);
+}
+
+.af-notice-title {
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+  color: var(--af-text);
+}
+
+.af-notice-body {
+  color: var(--af-muted);
+  font-size: 0.86rem;
+}
+
+[data-testid="stAlert"] {
+  background-color: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+}
+
+/* --------------------------------------------------------------------------
+   Public Website Components (Hero, Diagrams, Pricing, Checklists, Footer)
+   -------------------------------------------------------------------------- */
+.af-hero-headline {
+  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--af-text);
+  margin: 0.75rem 0 0.65rem 0;
+}
+
+.af-hero-subhead {
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: var(--af-muted);
+  max-width: 720px;
+  margin: 0;
+}
+
+.af-diagram-wrap {
+  background-color: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-lg);
+  padding: 1rem 1rem 0.85rem 1rem;
+  box-shadow: 0 0 24px rgba(36, 230, 208, 0.05), 0 0 28px rgba(155, 92, 255, 0.05);
+}
+
+.af-diagram-caption {
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--af-muted);
+  margin-top: 0.65rem;
+}
+
+.af-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--af-bg);
+  background: linear-gradient(135deg, var(--af-cyan), var(--af-purple));
+  margin-bottom: 0.6rem;
+}
+
+.af-check-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0 0;
+}
+
+.af-check-list li {
+  position: relative;
+  padding-left: 1.25rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--af-muted);
+  line-height: 1.45;
+}
+
+.af-check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--af-cyan);
+  font-weight: 700;
+}
+
+.af-price-card {
+  background-color: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  padding: 1.4rem;
+  height: 100%;
+}
+
+.af-price-card--highlight {
+  border-color: rgba(36, 230, 208, 0.65);
+  box-shadow: 0 0 24px rgba(36, 230, 208, 0.1), 0 0 24px rgba(155, 92, 255, 0.08);
+}
+
+.af-price-amount {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: var(--af-text);
+  font-variant-numeric: tabular-nums;
+  margin: 0.65rem 0 0.15rem 0;
+}
+
+.af-footer {
+  margin-top: 3rem;
+  padding: 1.5rem 0 0.5rem 0;
+  border-top: 1px solid var(--af-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

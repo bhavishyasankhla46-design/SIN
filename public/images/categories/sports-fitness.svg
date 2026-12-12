@@ -1,0 +1,17 @@
+<svg width="600" height="800" viewBox="0 0 600 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="600" height="800" fill="#F7F5F1"/>
+  <rect x="0" y="575" width="600" height="225" fill="#EBE5DC"/>
+  <ellipse cx="300" cy="610" rx="190" ry="26" fill="#D9D0C4"/>
+  <!-- Rolled Cork Yoga Mat -->
+  <rect x="130" y="455" width="220" height="130" rx="65" fill="#D9D0C4" stroke="#8D857A" stroke-width="3"/>
+  <circle cx="195" cy="520" r="46" fill="#EBE5DC" stroke="#8D857A" stroke-width="2.5"/>
+  <circle cx="195" cy="520" r="18" fill="#8D857A"/>
+  <!-- Matte Charcoal Kettlebell -->
+  <path d="M365 385C365 340 455 340 455 385V420H435V392C435 368 385 368 385 392V420H365V385Z" fill="#0B0908"/>
+  <circle cx="410" cy="500" r="82" fill="#0B0908"/>
+  <path d="M360 475C365 450 385 435 410 435" stroke="#8D857A" stroke-width="4" stroke-linecap="round"/>
+  <!-- Steel Flask -->
+  <rect x="260" y="230" width="76" height="230" rx="18" fill="#8D857A"/>
+  <rect x="274" y="198" width="48" height="32" rx="6" fill="#0B0908"/>
+  <text x="44" y="740" fill="#8D857A" font-family="Georgia, serif" font-size="22" letter-spacing="4">SPORTS &amp; FITNESS · DEMO</text>
+</svg>

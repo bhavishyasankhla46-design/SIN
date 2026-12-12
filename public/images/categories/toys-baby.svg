@@ -1,0 +1,11 @@
+<svg width="600" height="800" viewBox="0 0 600 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="600" height="800" fill="#F7F5F1"/>
+  <rect x="0" y="565" width="600" height="235" fill="#EBE5DC"/>
+  <!-- Wooden Rainbow / Arch Toy -->
+  <path d="M140 565C140 435 215 360 300 360C385 360 460 435 460 565H415C415 465 365 405 300 405C235 405 185 465 185 565H140Z" fill="#D9D0C4"/>
+  <path d="M195 565C195 470 240 420 300 420C360 420 405 470 405 565H362C362 495 335 460 300 460C265 460 238 495 238 565H195Z" fill="#8D857A"/>
+  <path d="M248 565C248 510 270 475 300 475C330 475 352 510 352 565H248Z" fill="#0B0908"/>
+  <!-- Wooden Stacking Spheres -->
+  <circle cx="300" cy="295" r="42" fill="#D9D0C4" stroke="#8D857A" stroke-width="2.5"/>
+  <text x="44" y="740" fill="#8D857A" font-family="Georgia, serif" font-size="22" letter-spacing="4">TOYS &amp; BABY · DEMO</text>
+</svg>

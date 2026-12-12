@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+:root {
+  /* Core VELZORA Editorial Palette */
+  --velzora-charcoal: #0b0908;
+  --velzora-warm-white: #f7f5f1;
+  --velzora-beige: #d9d0c4;
+  --velzora-beige-soft: #ebe5dc;
+  --velzora-muted-brown: #8d857a;
+  --velzora-white: #ffffff;
+
+  /* Semantic Surface & Text Tokens */
+  --background: var(--velzora-warm-white);
+  --foreground: var(--velzora-charcoal);
+  --surface: var(--velzora-white);
+  --surface-muted: var(--velzora-beige-soft);
+  --border-subtle: var(--velzora-beige);
+  --text-muted: var(--velzora-muted-brown);
+
+  /* Harmonized Status Tokens */
+  --status-success: #2c5140;
+  --status-success-bg: #e7efea;
+  --status-warning: #8c6223;
+  --status-warning-bg: #f6efe2;
+  --status-error: #9b3a2e;
+  --status-error-bg: #f7e8e6;
+  --status-info: #2d4659;
+  --status-info-bg: #e8eef3;
+
+  /* Spacing Scale (4px editorial baseline) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+}
+
+@theme inline {
+  /* Palette Utilities */
+  --color-charcoal: #0b0908;
+  --color-warm-white: #f7f5f1;
+  --color-beige: #d9d0c4;
+  --color-beige-soft: #ebe5dc;
+  --color-muted-brown: #8d857a;
+  --color-pure-white: #ffffff;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border-subtle);
+  --color-muted: var(--text-muted);
+
+  --color-success: var(--status-success);
+  --color-success-bg: var(--status-success-bg);
+  --color-warning: var(--status-warning);
+  --color-warning-bg: var(--status-warning-bg);
+  --color-error: var(--status-error);
+  --color-error-bg: var(--status-error-bg);
+  --color-info: var(--status-info);
+  --color-info-bg: var(--status-info-bg);
+
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), ui-serif, Georgia, serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Radius Scale (sharp editorial restraint) */
+  --radius-none: 0px;
+  --radius-subtle: 2px;
+  --radius-editorial: 4px;
+  --radius-card: 6px;
+  --radius-modal: 8px;
+  --radius-pill: 9999px;
+
+  /* Editorial Elevation */
+  --shadow-soft: 0 2px 12px -2px rgba(11, 9, 8, 0.06);
+  --shadow-elevated: 0 12px 32px -8px rgba(11, 9, 8, 0.14);
+  --shadow-drawer: -12px 0 40px -8px rgba(11, 9, 8, 0.18);
+}
+
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "kern" 1, "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: #0b0908;
+  color: #f7f5f1;
+}
+
+@keyframes velzora-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.velzora-skeleton {
+  background: linear-gradient(
+    90deg,
+    #ebe5dc 0%,
+    #f7f5f1 50%,
+    #ebe5dc 100%
+  );
+  background-size: 200% 100%;
+  animation: velzora-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes velzora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.velzora-fade-up {
+  animation: velzora-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .velzora-skeleton {
+    animation: none;
+    background: #ebe5dc;
+  }
+  .velzora-fade-up {
+    animation: none;
+  }
+}

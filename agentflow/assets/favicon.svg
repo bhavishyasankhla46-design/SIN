@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="AgentFlow favicon">
+  <defs>
+    <linearGradient id="afFavGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#24E6D0"/>
+      <stop offset="100%" stop-color="#9B5CFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#080B13" stroke="#263247" stroke-width="2"/>
+  <rect x="6" y="6" width="52" height="52" rx="13" fill="#111827" stroke="url(#afFavGrad)" stroke-opacity="0.35" stroke-width="1"/>
+
+  <g fill="none" stroke="url(#afFavGrad)" stroke-width="3" stroke-linecap="round">
+    <path d="M 16 32 C 24 32, 24 19, 32 19"/>
+    <path d="M 16 32 C 24 32, 24 45, 32 45"/>
+    <path d="M 32 19 C 40 19, 40 32, 48 32"/>
+    <path d="M 32 45 C 40 45, 40 32, 48 32"/>
+    <path d="M 32 19 L 32 45" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="2.5 3"/>
+  </g>
+
+  <circle cx="16" cy="32" r="5" fill="#080B13" stroke="#24E6D0" stroke-width="2.6"/>
+  <circle cx="16" cy="32" r="1.8" fill="#24E6D0"/>
+
+  <circle cx="32" cy="19" r="4.4" fill="#080B13" stroke="#53B7E8" stroke-width="2.4"/>
+  <circle cx="32" cy="45" r="4.4" fill="#080B13" stroke="#7A86F5" stroke-width="2.4"/>
+
+  <circle cx="48" cy="32" r="5.4" fill="#080B13" stroke="#9B5CFF" stroke-width="2.6"/>
+  <circle cx="48" cy="32" r="2.1" fill="#9B5CFF"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg width="600" height="800" viewBox="0 0 600 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="600" height="800" fill="#EBE5DC"/>
+  <!-- Travertine Plinth -->
+  <rect x="115" y="470" width="370" height="170" rx="6" fill="#D9D0C4"/>
+  <rect x="115" y="470" width="370" height="18" fill="#F7F5F1" opacity="0.5"/>
+  <!-- Sculptural Gold Hoop & Signet Ring Silhouette -->
+  <circle cx="245" cy="365" r="78" stroke="#0B0908" stroke-width="14"/>
+  <circle cx="245" cy="365" r="78" stroke="#D9D0C4" stroke-width="3"/>
+  <circle cx="365" cy="405" r="52" stroke="#8D857A" stroke-width="12"/>
+  <polygon points="365,245 395,275 365,305 335,275" stroke="#0B0908" stroke-width="4" fill="#F7F5F1"/>
+  <text x="44" y="740" fill="#8D857A" font-family="Georgia, serif" font-size="22" letter-spacing="4">JEWELLERY · DEMO</text>
+</svg>
