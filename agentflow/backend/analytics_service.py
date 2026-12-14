@@ -21,6 +21,7 @@ from database.repositories import (
     AssistantTaskRepository,
     ConversationRepository,
     CustomerRepository,
+    UsageRecordRepository,
     UserRepository,
     WorkflowExecutionRepository,
     WorkflowRepository,
@@ -440,6 +441,8 @@ class DetailedAnalyticsMetrics:
     total_tokens: int
     production_record_count: int
     demo_record_count: int
+    ai_calls_count: int = 0
+    estimated_cost_usd: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -455,6 +458,7 @@ class DetailedAnalyticsData:
     workflow_metrics: pd.DataFrame
     automation_summary: pd.DataFrame
     export_rows: pd.DataFrame
+    ai_usage_by_day: pd.DataFrame | None = None
 
 
 def _normalize_scope(data_scope: str) -> str:
@@ -533,6 +537,7 @@ def compute_detailed_analytics(
     wf_repo = WorkflowRepository(target_db[col.WORKFLOWS])
     wf_exec_repo = WorkflowExecutionRepository(target_db[col.WORKFLOW_EXECUTIONS])
     analytics_repo = AnalyticsRepository(target_db[col.ANALYTICS])
+    usage_repo = UsageRecordRepository(target_db[col.USAGE_RECORDS])
     user_repo = UserRepository(target_db[col.USERS])
 
     # Count production vs demo inventory cleanly across core operational collections
@@ -566,6 +571,11 @@ def compute_detailed_analytics(
         r
         for r in analytics_repo.find_many(org_oid, filters=filt, limit=500)
         if _within_date_window(r.created_at, start_dt, end_dt)
+    ]
+    usage_records = [
+        u
+        for u in usage_repo.find_many(org_oid, filters=filt, limit=500)
+        if _within_date_window(u.created_at, start_dt, end_dt)
     ]
 
     agents_by_id = {
@@ -626,7 +636,54 @@ def compute_detailed_analytics(
         if completed_statuses
         else None
     )
-    total_tokens = sum(int(e.prompt_tokens) + int(e.completion_tokens) for e in agent_execs)
+    from services.ai_service import estimate_token_cost
+
+    exec_tokens = sum(int(e.prompt_tokens) + int(e.completion_tokens) for e in agent_execs)
+    usage_token_records = [u for u in usage_records if u.metric_name == "ai_tokens"]
+    usage_tokens = sum(int(u.quantity) for u in usage_token_records)
+    total_tokens = max(exec_tokens, usage_tokens)
+    ai_calls_count = max(len(usage_token_records), sum(1 for e in agent_execs if (e.prompt_tokens + e.completion_tokens) > 0))
+    prompt_sum = sum(int(e.prompt_tokens) for e in agent_execs)
+    completion_sum = sum(int(e.completion_tokens) for e in agent_execs)
+    if prompt_sum == 0 and completion_sum == 0 and total_tokens > 0:
+        prompt_sum = int(total_tokens * 0.7)
+        completion_sum = total_tokens - prompt_sum
+    estimated_cost_usd = estimate_token_cost(
+        model="gpt-4o-mini",
+        prompt_tokens=prompt_sum,
+        completion_tokens=completion_sum,
+    ).estimated_usd
+
+    ai_day_rows: list[dict[str, Any]] = []
+    if usage_token_records:
+        for u in usage_token_records:
+            ai_day_rows.append(
+                {
+                    "date": _to_utc_datetime(u.created_at).date().isoformat(),
+                    "tokens": int(u.quantity),
+                    "calls": 1,
+                }
+            )
+    else:
+        for e in agent_execs:
+            tok = int(e.prompt_tokens) + int(e.completion_tokens)
+            if tok > 0:
+                ai_day_rows.append(
+                    {
+                        "date": _to_utc_datetime(e.created_at).date().isoformat(),
+                        "tokens": tok,
+                        "calls": 1,
+                    }
+                )
+    if ai_day_rows:
+        ai_usage_df = (
+            pd.DataFrame(ai_day_rows)
+            .groupby("date", as_index=False)
+            .sum()
+            .sort_values("date")
+        )
+    else:
+        ai_usage_df = pd.DataFrame(columns=["date", "tokens", "calls"])
 
     # 1. Conversation volume & resolution over time
     if conversations:
@@ -904,6 +961,8 @@ def compute_detailed_analytics(
         {"section": "Summary", "name": "Total Workflow Runs", "value": str(len(wf_execs))},
         {"section": "Summary", "name": "Automation Success Rate (%)", "value": str(automation_success_rate if automation_success_rate is not None else "N/A")},
         {"section": "Summary", "name": "Total Tokens Consumed", "value": str(total_tokens)},
+        {"section": "Summary", "name": "AI Calls Count", "value": str(ai_calls_count)},
+        {"section": "Summary", "name": "Estimated AI Cost USD (estimate)", "value": f"{estimated_cost_usd:.6f}"},
     ]
     for _, row in agent_metrics_df.iterrows():
         export_rows.append(
@@ -938,6 +997,8 @@ def compute_detailed_analytics(
         total_tokens=total_tokens,
         production_record_count=prod_count,
         demo_record_count=demo_count,
+        ai_calls_count=ai_calls_count,
+        estimated_cost_usd=estimated_cost_usd,
     )
     return DetailedAnalyticsData(
         metrics=metrics,
@@ -949,6 +1010,7 @@ def compute_detailed_analytics(
         workflow_metrics=workflow_metrics_df,
         automation_summary=automation_df,
         export_rows=export_df,
+        ai_usage_by_day=ai_usage_df,
     )
 
 

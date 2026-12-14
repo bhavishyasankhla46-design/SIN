@@ -1,4 +1,4 @@
-"""Agent Orchestration monitor page showing DAG sequence, dependencies, approvals, and reruns."""
+"""Agent Orchestration console: multi-agent sequences, approvals queue, retries, & CX pipeline."""
 
 from __future__ import annotations
 
@@ -16,8 +16,29 @@ from ai.orchestrator import (
 )
 from backend.auth_service import get_active_session
 from backend.conversation_service import list_conversations
+from components.ui import (
+    empty_state,
+    loading_state,
+    metric_card,
+    page_header,
+    render_footer,
+    status_badge,
+)
+from config.permissions import has_permission
+from database.connection import DatabaseConnectionError
 from models.agent import ExecutionStatus
-from utils.helpers import kpi_card, navigate_to, render_footer, section_header, status_badge
+from services.agent_service import (
+    AgentSequenceStep,
+    decide_orchestrator_approval,
+    get_sequence_run_executions,
+    list_agent_sequence_runs,
+    list_agents,
+    list_pending_orchestrator_approvals,
+    resume_agent_orchestrator,
+    run_agent_orchestrator,
+)
+from services.ai_service import AIService
+from utils.helpers import navigate_to
 
 _RUN_STATUS_BADGE: dict[ExecutionStatus, str] = {
     ExecutionStatus.PENDING: "idle",
@@ -31,303 +52,430 @@ _RUN_STATUS_BADGE: dict[ExecutionStatus, str] = {
 }
 
 
+def _render_sequence_graphviz(steps: list[dict[str, str]]) -> None:
+    if not steps:
+        return
+    dot_lines = [
+        'digraph OrchestratorFlow {',
+        '  rankdir=LR;',
+        '  bgcolor="transparent";',
+        '  node [shape=box, style="rounded,filled", fillcolor="#111520", color="#263247", fontcolor="#F8FAFC", fontname="Inter"];',
+        '  edge [color="#9B5CFF"];',
+        '  start [label="Initial Task"];',
+    ]
+    prev = "start"
+    for idx, st_obj in enumerate(steps):
+        nid = f"s{idx}"
+        lbl = f"{st_obj['step_id']}\\n({st_obj.get('agent_name', 'Agent')})"
+        if st_obj.get("requires_approval"):
+            lbl += "\\n[Approval Gate]"
+        dot_lines.append(f'  {nid} [label="{lbl}"];')
+        dot_lines.append(f"  {prev} -> {nid};")
+        prev = nid
+    dot_lines.append("}")
+    st.graphviz_chart("\n".join(dot_lines))
+
+
 def render_orchestration_page() -> None:
-    """Render the Multi-Agent Orchestration visual monitor and approval console."""
+    """Render synchronous multi-agent orchestrator, approvals queue, execution monitor, & CX pipeline."""
     session = get_active_session()
     if session is None:
         st.warning("Please sign in to access Agent Orchestration.")
         return
 
     provider_ready = get_llm_provider().is_configured()
-    section_header(
+    can_manage = has_permission(session.role, "workflows:manage")
+
+    page_header(
         title="Multi-Agent Orchestration Monitor",
-        subtitle="Inspect DAG execution sequence, dependencies, step durations, errors, human approvals, and failed-step reruns.",
+        subtitle=(
+            "Build ordered multi-agent handoff sequences with step timeouts, retries, failure policies "
+            "(stop/skip/escalate), human approval gates, and synchronous step-by-step persistence."
+        ),
         eyebrow="Orchestration Engine",
         badge_html=status_badge(
-            "OpenAI Ready" if provider_ready else "OpenAI Not Configured",
+            "AI Ready" if provider_ready else "AI not configured",
             variant="active" if provider_ready else "missing",
         ),
     )
 
     if not provider_ready:
         st.info(
-            "OpenAI API key is not configured (`OPENAI_API_KEY` missing). Running the pipeline will fail honestly "
-            "at the AI step with the exact missing-key error, and you can inspect or rerun failed steps once configured."
+            "AI provider key is not configured (`OPENAI_API_KEY` missing). Runs execute synchronously "
+            "with honest failure or `[DEMO DATA]` mode when `DEMO_MODE=true`, and can be retried/resumed later."
         )
 
-    # Pipeline trigger bar
-    convs_page = list_conversations(
-        actor_role=session.role,
-        organization_id=session.organization_id,
-        include_demo=True,
-        page=1,
-        page_size=50,
-    )
-    with st.expander("Trigger Standard CX Pipeline", expanded=False):
-        if not convs_page.items:
-            st.info("Create a conversation in the Unified Inbox first to run the CX pipeline.")
-            if st.button("Open Conversations", key="orch_to_conv"):
-                navigate_to("conversations")
-        else:
-            conv_opts = {
-                str(c.id): f"{c.subject} ({c.status.value} • {c.priority.value})"
-                for c in convs_page.items
-            }
-            c1, c2, c3 = st.columns([2, 1.1, 1])
-            with c1:
-                chosen_conv = st.selectbox(
-                    "Target Conversation",
-                    options=list(conv_opts.keys()),
-                    format_func=lambda cid: conv_opts[cid],
-                    key="orch_target_conv",
-                )
-            with c2:
-                req_approval = st.checkbox("Require approval gate", value=True, key="orch_req_approval")
-            with c3:
-                st.markdown("<div style='height:1.65rem;'></div>", unsafe_allow_html=True)
-                if st.button("Run CX Pipeline", type="primary", use_container_width=True, key="orch_run_btn"):
-                    with st.spinner("Executing multi-agent DAG pipeline..."):
-                        bundle = run_standard_cx_pipeline(
-                            actor_role=session.role,
-                            actor_user_id=session.user_id,
-                            actor_name=session.full_name,
-                            organization_id=session.organization_id,
-                            conversation_id=chosen_conv,
-                            require_approval=req_approval,
-                        )
-                    if bundle.run and bundle.run.id:
-                        st.session_state["selected_orchestration_run_id"] = str(bundle.run.id)
-                    if bundle.ok:
-                        st.success(bundle.message)
-                    else:
-                        st.error(bundle.message)
-                    st.rerun()
+    try:
+        agents = list_agents(actor_role=session.role, organization_id=session.organization_id, include_demo=True)
+    except DatabaseConnectionError:
+        agents = []
 
-    runs = list_orchestration_runs(
-        actor_role=session.role,
-        organization_id=session.organization_id,
-        limit=25,
-    )
-    if not runs:
-        st.markdown(
-            """
-            <div class="af-card" style="text-align:center;padding:2rem;">
-              <p class="af-card-title">No Orchestration Runs Yet</p>
-              <p class="af-card-body">
-                Trigger the standard CX pipeline from <strong>Conversations</strong> or using
-                <strong>Trigger Standard CX Pipeline</strong> above.
-              </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        render_footer()
-        return
-
-    col_runs, col_detail = st.columns([1.05, 1.95], gap="large")
-
-    with col_runs:
-        st.subheader(f"Pipeline Runs ({len(runs)})")
-        for r in runs:
-            rid = str(r.id)
-            badge = status_badge(r.status.value.replace("_", " "), variant=_RUN_STATUS_BADGE.get(r.status, "neutral"))
-            st.markdown(
-                f"""
-                <div class="af-card" style="padding:0.8rem 0.95rem;margin-bottom:0.4rem;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;">
-                    <strong>{html.escape(r.run_name)}</strong>
-                    {badge}
-                  </div>
-                  <div class="af-muted af-mono" style="font-size:0.76rem;margin-top:0.25rem;">
-                    Tokens: {r.total_tokens}/{r.max_tokens} &bull; {r.created_at.strftime('%m-%d %H:%M UTC')}
-                  </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            if st.button("Inspect Run", key=f"inspect_run_{rid}", use_container_width=True):
-                st.session_state["selected_orchestration_run_id"] = rid
-                st.rerun()
-
-    with col_detail:
-        selected_rid = st.session_state.get("selected_orchestration_run_id")
-        if not selected_rid and runs:
-            selected_rid = str(runs[0].id)
-            st.session_state["selected_orchestration_run_id"] = selected_rid
-
-        detail = get_orchestration_run_detail(
+    try:
+        pending_approvals = list_pending_orchestrator_approvals(
             actor_role=session.role,
             organization_id=session.organization_id,
-            run_id=str(selected_rid),
         )
-        if detail is None or detail.run is None:
-            st.warning("Selected orchestration run was not found.")
-            render_footer()
-            return
-
-        run = detail.run
-        steps = detail.steps
-        total_steps = len(steps) or 1
-        succeeded_steps = sum(1 for s in steps if s.status == ExecutionStatus.SUCCEEDED)
-        total_duration_ms = sum(s.latency_ms for s in steps)
-        active_task_step = next(
-            (s for s in steps if s.status in {ExecutionStatus.RUNNING, ExecutionStatus.AWAITING_APPROVAL}),
-            None,
+        seq_runs = list_agent_sequence_runs(
+            actor_role=session.role,
+            organization_id=session.organization_id,
+            limit=25,
         )
-        current_task_label = (
-            f"{active_task_step.step_name} ({active_task_step.agent_name})"
-            if active_task_step
-            else run.status.value.replace("_", " ").title()
+    except DatabaseConnectionError:
+        pending_approvals = []
+        seq_runs = []
+
+    tab_seq, tab_queue, tab_monitor, tab_cx = st.tabs(
+        [
+            "Multi-Agent Sequence Builder",
+            f"Approvals Queue ({len(pending_approvals)})",
+            f"Execution Monitor ({len(seq_runs)})",
+            "Standard CX Pipeline",
+        ]
+    )
+
+    # TAB 1: Ordered Multi-Agent Orchestrator Builder
+    with tab_seq:
+        st.caption(
+            "Streamlit executes steps synchronously one hop at a time and persists state after every step, "
+            "allowing runs to pause cleanly on approvals or failures and resume later."
         )
+        draft_key = f"orch_seq_steps_{session.organization_id}"
+        if draft_key not in st.session_state:
+            st.session_state[draft_key] = []
 
-        # Top KPIs for selected run
-        k1, k2, k3, k4 = st.columns(4)
-        with k1:
-            kpi_card(
-                label="Run Status",
-                value=run.status.value.replace("_", " ").upper(),
-                badge_html=status_badge(
-                    run.status.value.replace("_", " "),
-                    variant=_RUN_STATUS_BADGE.get(run.status, "neutral"),
-                ),
+        if not agents:
+            empty_state(
+                "No AI Agents registered yet",
+                "Create specialized agents in AI Agents first, then sequence them here.",
+                action_label="Open AI Agents",
+                target_page="app_pages/agents.py",
+                key="orch_need_agents",
             )
-        with k2:
-            kpi_card(
-                label="Progress",
-                value=f"{succeeded_steps}/{total_steps}",
-                delta=f"Current: {current_task_label[:32]}",
-            )
-        with k3:
-            kpi_card(
-                label="Step Duration",
-                value=f"{total_duration_ms} ms",
-                delta=f"Limit: {run.max_duration_seconds:.0f}s",
-            )
-        with k4:
-            kpi_card(
-                label="Tokens Used",
-                value=str(run.total_tokens),
-                delta=f"Budget: {run.max_tokens}",
-            )
+        else:
+            agent_map = {str(a.id): a for a in agents if a.id is not None}
+            with st.expander("+ Add Agent Step to Sequence", expanded=True):
+                ac1, ac2, ac3 = st.columns([1.4, 1.0, 1.0])
+                with ac1:
+                    chosen_aid = st.selectbox(
+                        "Assign Agent",
+                        options=list(agent_map.keys()),
+                        format_func=lambda aid: f"{agent_map[aid].name} ({agent_map[aid].role_type})",
+                        key="orch_add_aid",
+                    )
+                with ac2:
+                    policy = st.selectbox("Failure Policy", options=["stop", "skip", "escalate"], key="orch_add_policy")
+                with ac3:
+                    req_app = st.checkbox("Approval Gate Before Step", value=False, key="orch_add_app")
 
-        st.progress(min(1.0, succeeded_steps / total_steps))
+                ac4, ac5, ac6 = st.columns(3)
+                with ac4:
+                    timeout_s = st.number_input("Timeout (sec)", min_value=1.0, max_value=120.0, value=20.0, key="orch_add_to")
+                with ac5:
+                    retries = st.number_input("Max Retries", min_value=0, max_value=5, value=1, key="orch_add_ret")
+                with ac6:
+                    backoff = st.number_input("Backoff (sec)", min_value=0.0, max_value=5.0, value=0.2, step=0.1, key="orch_add_bo")
 
-        if run.error_message:
-            st.error(f"Pipeline failure reason: {run.error_message}")
+                instruction = st.text_area(
+                    "Step Task Instruction",
+                    placeholder="Analyze customer intent and summarize next actions for downstream agents...",
+                    height=80,
+                    key="orch_add_instr",
+                )
+                if st.button("Add Step to Sequence", key="orch_add_step_btn"):
+                    if not instruction.strip():
+                        st.error("Step task instruction is required.")
+                    else:
+                        idx_num = len(st.session_state[draft_key]) + 1
+                        ag = agent_map[chosen_aid]
+                        st.session_state[draft_key].append(
+                            {
+                                "step_id": f"step_{idx_num}",
+                                "agent_id": chosen_aid,
+                                "agent_name": ag.name,
+                                "task_instruction": instruction.strip(),
+                                "timeout_seconds": float(timeout_s),
+                                "max_retries": int(retries),
+                                "backoff_seconds": float(backoff),
+                                "failure_policy": policy,
+                                "requires_approval": req_app,
+                            }
+                        )
+                        st.rerun()
 
-        # Human Approval Gate UI
-        if run.status == ExecutionStatus.AWAITING_APPROVAL:
-            st.markdown(
-                """
-                <div class="af-notice af-notice--warning">
-                  <div class="af-notice-title">Human Approval Gate Paused</div>
-                  <div class="af-notice-body">
-                    Review or refine the combined reply below before delivering it through the internal channel
-                    and updating conversation analytics.
-                  </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            edited_reply = st.text_area(
-                "Proposed Reply",
-                value=run.pending_reply or "",
-                height=120,
-                key=f"orch_edit_reply_{run.id}",
-            )
-            a_col1, a_col2 = st.columns(2)
-            with a_col1:
-                if st.button("Approve & Deliver Reply", type="primary", use_container_width=True, key=f"orch_approve_{run.id}"):
-                    with st.spinner("Delivering reply and completing downstream steps..."):
-                        res = approve_or_reject_pipeline_run(
+            draft_steps: list[dict] = st.session_state[draft_key]
+            if not draft_steps:
+                empty_state("Sequence has no steps yet", "Add one or more agent steps above to compose your orchestrator.")
+            else:
+                st.subheader(f"Configured Sequence ({len(draft_steps)} steps)")
+                _render_sequence_graphviz(draft_steps)
+                for idx, st_obj in enumerate(draft_steps):
+                    c1, c2, c3 = st.columns([3.5, 0.7, 0.7])
+                    with c1:
+                        st.markdown(
+                            f"**{idx + 1}. `{st_obj['step_id']}` -> {html.escape(st_obj['agent_name'])}** "
+                            f"(policy=`{st_obj['failure_policy']}`, retries=`{st_obj['max_retries']}`, "
+                            f"timeout=`{st_obj['timeout_seconds']}s`{', APPROVAL GATE' if st_obj['requires_approval'] else ''})"
+                        )
+                        st.caption(st_obj["task_instruction"])
+                    with c2:
+                        if idx > 0 and st.button("Up", key=f"seq_up_{idx}"):
+                            draft_steps[idx - 1], draft_steps[idx] = draft_steps[idx], draft_steps[idx - 1]
+                            st.rerun()
+                    with c3:
+                        if st.button("Remove", key=f"seq_rm_{idx}"):
+                            draft_steps.pop(idx)
+                            st.rerun()
+
+                seq_name = st.text_input("Orchestrator Run Name", value="3-Agent Handoff Pipeline", key="orch_run_name")
+                init_input = st.text_area(
+                    "Initial Task Context",
+                    placeholder="Enter the customer message, lead, or research request...",
+                    height=90,
+                    key="orch_init_input",
+                )
+                if st.button("Run Orchestrator Step-by-Step", type="primary", key="orch_exec_seq_btn"):
+                    specs = [
+                        AgentSequenceStep(
+                            step_id=s["step_id"],
+                            agent_id=s["agent_id"],
+                            task_instruction=s["task_instruction"],
+                            timeout_seconds=s["timeout_seconds"],
+                            max_retries=s["max_retries"],
+                            backoff_seconds=s["backoff_seconds"],
+                            failure_policy=s["failure_policy"],
+                            requires_approval=s["requires_approval"],
+                        )
+                        for s in draft_steps
+                    ]
+                    with loading_state("Executing multi-agent sequence synchronously..."):
+                        res = run_agent_orchestrator(
                             actor_role=session.role,
                             actor_user_id=session.user_id,
-                            actor_name=session.full_name,
                             organization_id=session.organization_id,
-                            run_id=str(run.id),
-                            approve=True,
-                            edited_reply=edited_reply,
+                            run_name=seq_name,
+                            ordered_steps=specs,
+                            initial_input=init_input,
+                            ai_service=AIService(),
                         )
                     if res.ok:
                         st.success(res.message)
                     else:
                         st.error(res.message)
-                    st.rerun()
-            with a_col2:
-                if st.button("Reject & Cancel", use_container_width=True, key=f"orch_reject_{run.id}"):
-                    res = approve_or_reject_pipeline_run(
-                        actor_role=session.role,
-                        actor_user_id=session.user_id,
-                        actor_name=session.full_name,
-                        organization_id=session.organization_id,
-                        run_id=str(run.id),
-                        approve=False,
-                    )
-                    st.info(res.message)
-                    st.rerun()
 
-        # Rerun button for failed / timed_out runs
-        if run.status in {ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT}:
-            if st.button("Rerun Failed Steps", type="primary", key=f"orch_rerun_{run.id}"):
-                with st.spinner("Rerunning failed and cancelled steps..."):
-                    res = rerun_failed_pipeline_steps(
-                        actor_role=session.role,
-                        actor_user_id=session.user_id,
-                        actor_name=session.full_name,
-                        organization_id=session.organization_id,
-                        run_id=str(run.id),
+    # TAB 2: Approvals Queue
+    with tab_queue:
+        if not pending_approvals:
+            empty_state("Approvals Queue is empty", "Sensitive steps and escalated failures awaiting human review appear here.")
+        else:
+            for item in pending_approvals:
+                rid = str(item.id)
+                with st.container(border=True):
+                    st.markdown(
+                        f"**{html.escape(item.run_name)}** (`{rid}`) &mdash; "
+                        f"Paused at step `{html.escape(str(item.current_step_id or '-'))}`"
                     )
-                if res.ok:
-                    st.success(res.message)
-                else:
-                    st.error(res.message)
-                st.rerun()
+                    if item.error_message:
+                        st.warning(item.error_message)
+                    reason = st.text_input("Decision Reason / Note", key=f"seq_app_reason_{rid}")
+                    if can_manage:
+                        b1, b2 = st.columns(2)
+                        with b1:
+                            if st.button("Approve & Resume", type="primary", key=f"seq_app_yes_{rid}", use_container_width=True):
+                                dec = decide_orchestrator_approval(
+                                    actor_role=session.role,
+                                    actor_user_id=session.user_id,
+                                    organization_id=session.organization_id,
+                                    run_id=rid,
+                                    approve=True,
+                                    reason=reason,
+                                )
+                                if dec.ok:
+                                    st.success(dec.message)
+                                    st.rerun()
+                                else:
+                                    st.error(dec.message)
+                        with b2:
+                            if st.button("Reject & Cancel", key=f"seq_app_no_{rid}", use_container_width=True):
+                                dec = decide_orchestrator_approval(
+                                    actor_role=session.role,
+                                    actor_user_id=session.user_id,
+                                    organization_id=session.organization_id,
+                                    run_id=rid,
+                                    approve=False,
+                                    reason=reason,
+                                )
+                                st.info(dec.message)
+                                st.rerun()
+                    else:
+                        st.caption("Requires `workflows:manage` permission to approve or reject.")
 
-        # Execution sequence & dependency table
-        st.subheader("Execution Sequence & Dependencies")
-        rows_html = ""
-        for step in steps:
-            deps = ", ".join(step.depends_on) if step.depends_on else "root"
-            st_badge = status_badge(
-                step.status.value.replace("_", " "),
-                variant=_RUN_STATUS_BADGE.get(step.status, "neutral"),
+    # TAB 3: Execution Monitor & Detailed Hop Log
+    with tab_monitor:
+        if not seq_runs:
+            empty_state("No sequence runs yet", "Run an orchestrator sequence to view its live status timeline and hop log.")
+        else:
+            run_opts = {str(r.id): f"{r.run_name} ({r.status.value})" for r in seq_runs}
+            sel_seq_rid = st.selectbox("Select Run", options=list(run_opts.keys()), format_func=lambda k: run_opts[k], key="seq_mon_select")
+            chosen_run = next((r for r in seq_runs if str(r.id) == sel_seq_rid), seq_runs[0])
+            hops = get_sequence_run_executions(
+                actor_role=session.role,
+                organization_id=session.organization_id,
+                run_id=sel_seq_rid,
             )
-            detail_text = step.error_message or step.output_preview or "—"
-            tok = step.prompt_tokens + step.completion_tokens
-            rows_html += f"""
-            <tr>
-              <td class="af-mono">{step.sequence_order}</td>
-              <td><strong>{html.escape(step.step_name or step.step_id or '')}</strong></td>
-              <td class="af-muted">{html.escape(step.agent_name or step.agent_key or '')}</td>
-              <td class="af-mono af-muted">{html.escape(deps)}</td>
-              <td>{st_badge}</td>
-              <td class="af-mono">{step.latency_ms} ms ({step.attempts}x)</td>
-              <td class="af-mono">{tok}</td>
-              <td class="af-muted">{html.escape(detail_text[:160])}</td>
-            </tr>
-            """
+            mc1, mc2, mc3 = st.columns(3)
+            with mc1:
+                metric_card("Status", chosen_run.status.value.upper())
+            with mc2:
+                metric_card("Hops Logged", str(len(hops)))
+            with mc3:
+                metric_card("Total Tokens", f"{chosen_run.total_tokens:,}")
 
-        st.markdown(
-            f"""
-            <div class="af-table-wrap">
-              <table class="af-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Step</th>
-                    <th>Agent</th>
-                    <th>Depends On</th>
-                    <th>Status</th>
-                    <th>Duration</th>
-                    <th>Tokens</th>
-                    <th>Output / Error</th>
-                  </tr>
-                </thead>
-                <tbody>{rows_html}</tbody>
-              </table>
-            </div>
-            """,
-            unsafe_allow_html=True,
+            if chosen_run.status in {ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT} and can_manage:
+                if st.button("Manual Retry / Resume from Failed Step", type="primary", key=f"seq_retry_{sel_seq_rid}"):
+                    with loading_state("Resuming sequence from failed step..."):
+                        r_res = resume_agent_orchestrator(
+                            actor_role=session.role,
+                            actor_user_id=session.user_id,
+                            organization_id=session.organization_id,
+                            run_id=sel_seq_rid,
+                        )
+                    if r_res.ok:
+                        st.success(r_res.message)
+                    else:
+                        st.error(r_res.message)
+                    st.rerun()
+
+            if hops:
+                rows = [
+                    {
+                        "Order": h.sequence_order,
+                        "Step": h.step_id or h.step_name,
+                        "Agent": h.agent_name or h.agent_key,
+                        "Handoff From": str((h.output_data or {}).get("handoff_from", "-")),
+                        "Status": h.status.value,
+                        "Attempts": h.attempts,
+                        "Input": h.input_preview[:90],
+                        "Output": h.output_preview[:90],
+                        "Tokens": h.prompt_tokens + h.completion_tokens,
+                        "Duration (ms)": h.latency_ms,
+                        "Error": h.error_message or "",
+                    }
+                    for h in hops
+                ]
+                st.dataframe(rows, use_container_width=True, hide_index=True)
+
+    # TAB 4: Existing Standard CX Pipeline Monitor (preserved cleanly)
+    with tab_cx:
+        convs_page = list_conversations(
+            actor_role=session.role,
+            organization_id=session.organization_id,
+            include_demo=True,
+            page=1,
+            page_size=50,
         )
+        with st.expander("Trigger Standard CX Pipeline", expanded=False):
+            if not convs_page.items:
+                st.info("Create a conversation in Conversations or CX Inbox first to run the CX pipeline.")
+                if st.button("Open Conversations", key="orch_to_conv"):
+                    navigate_to("conversations")
+            else:
+                conv_opts = {
+                    str(c.id): f"{c.subject} ({c.status.value} • {c.priority.value})"
+                    for c in convs_page.items
+                }
+                c1, c2, c3 = st.columns([2, 1.1, 1])
+                with c1:
+                    chosen_conv = st.selectbox(
+                        "Target Conversation",
+                        options=list(conv_opts.keys()),
+                        format_func=lambda cid: conv_opts[cid],
+                        key="orch_target_conv",
+                    )
+                with c2:
+                    req_approval = st.checkbox("Require approval gate", value=True, key="orch_req_approval")
+                with c3:
+                    st.markdown("<div style='height:1.65rem;'></div>", unsafe_allow_html=True)
+                    if st.button("Run CX Pipeline", type="primary", use_container_width=True, key="orch_run_btn"):
+                        with st.spinner("Executing multi-agent DAG pipeline..."):
+                            bundle = run_standard_cx_pipeline(
+                                actor_role=session.role,
+                                actor_user_id=session.user_id,
+                                actor_name=session.full_name,
+                                organization_id=session.organization_id,
+                                conversation_id=chosen_conv,
+                                require_approval=req_approval,
+                            )
+                        if bundle.run and bundle.run.id:
+                            st.session_state["selected_orchestration_run_id"] = str(bundle.run.id)
+                        if bundle.ok:
+                            st.success(bundle.message)
+                        else:
+                            st.error(bundle.message)
+                        st.rerun()
+
+        runs = list_orchestration_runs(
+            actor_role=session.role,
+            organization_id=session.organization_id,
+            limit=25,
+        )
+        if not runs:
+            empty_state(
+                "No Standard CX Pipeline Runs Yet",
+                "Trigger the standard CX pipeline above or from Conversations.",
+            )
+        else:
+            col_runs, col_detail = st.columns([1.05, 1.95], gap="large")
+            with col_runs:
+                for r in runs:
+                    rid = str(r.id)
+                    if st.button(f"{r.run_name} ({r.status.value})", key=f"inspect_run_{rid}", use_container_width=True):
+                        st.session_state["selected_orchestration_run_id"] = rid
+            with col_detail:
+                selected_rid = str(st.session_state.get("selected_orchestration_run_id") or runs[0].id)
+                detail = get_orchestration_run_detail(
+                    actor_role=session.role,
+                    organization_id=session.organization_id,
+                    run_id=selected_rid,
+                )
+                if detail and detail.run:
+                    run = detail.run
+                    if run.status == ExecutionStatus.AWAITING_APPROVAL:
+                        edited = st.text_area("Proposed Reply", value=run.pending_reply or "", key=f"orch_edit_reply_{run.id}")
+                        if st.button("Approve & Deliver Reply", type="primary", key=f"orch_approve_{run.id}"):
+                            approve_or_reject_pipeline_run(
+                                actor_role=session.role,
+                                actor_user_id=session.user_id,
+                                actor_name=session.full_name,
+                                organization_id=session.organization_id,
+                                run_id=str(run.id),
+                                approve=True,
+                                edited_reply=edited,
+                            )
+                            st.rerun()
+                    elif run.status in {ExecutionStatus.FAILED, ExecutionStatus.TIMED_OUT}:
+                        if st.button("Rerun Failed Steps", key=f"orch_rerun_{run.id}"):
+                            rerun_failed_pipeline_steps(
+                                actor_role=session.role,
+                                actor_user_id=session.user_id,
+                                actor_name=session.full_name,
+                                organization_id=session.organization_id,
+                                run_id=str(run.id),
+                            )
+                            st.rerun()
+                    st.dataframe(
+                        [
+                            {
+                                "Step": s.step_name,
+                                "Agent": s.agent_name,
+                                "Status": s.status.value,
+                                "Tokens": s.prompt_tokens + s.completion_tokens,
+                                "Latency (ms)": s.latency_ms,
+                                "Error": s.error_message or "",
+                            }
+                            for s in detail.steps
+                        ],
+                        use_container_width=True,
+                        hide_index=True,
+                    )
 
     render_footer()

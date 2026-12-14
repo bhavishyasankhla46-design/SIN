@@ -227,12 +227,12 @@ def test_initialize_and_seed_idempotency() -> None:
     """initialize_database creates all collections/indexes; seed flags all records is_demo=True."""
     fake_db = _InMemoryDatabase()
     report_1 = initialize_database(db=fake_db)  # type: ignore[arg-type]
-    assert len(report_1.created_collections) == 18
+    assert len(report_1.created_collections) == len(col.ALL_MANAGED_COLLECTIONS)
     assert report_1.existing_collections == []
 
     report_2 = initialize_database(db=fake_db)  # type: ignore[arg-type]
     assert report_2.created_collections == []
-    assert len(report_2.existing_collections) == 18
+    assert len(report_2.existing_collections) == len(col.ALL_MANAGED_COLLECTIONS)
 
     dataset = build_demo_dataset()
     for coll_name, docs in dataset.items():

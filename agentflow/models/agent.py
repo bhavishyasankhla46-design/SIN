@@ -109,3 +109,6 @@ class AgentExecution(TenantScopedModel):
     started_at: UTCDatetime | None = Field(default=None)
     completed_at: UTCDatetime | None = Field(default=None)
     error_message: str | None = Field(default=None, max_length=1000)
+
+
+Agent = AIAgent

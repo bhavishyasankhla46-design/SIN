@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Any, Mapping, Self
 
 from bson import ObjectId
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field
 from pydantic_core import core_schema
 
 
@@ -94,6 +94,14 @@ class BaseMongoModel(BaseModel):
 
 
 class TenantScopedModel(BaseMongoModel):
-    """Base model for tenant-owned documents requiring an `organization_id`."""
+    """Base model for tenant-owned documents requiring `organization_id` (also accepts `org_id`)."""
 
-    organization_id: PyObjectId
+    organization_id: PyObjectId = Field(
+        validation_alias=AliasChoices("organization_id", "org_id"),
+        serialization_alias="organization_id",
+    )
+
+    @property
+    def org_id(self) -> ObjectId:
+        """Canonical alias for `organization_id`."""
+        return self.organization_id

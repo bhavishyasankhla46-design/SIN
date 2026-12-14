@@ -137,11 +137,14 @@ class OpenAIProvider(LLMProvider):
 
     def _build_client(self, timeout_seconds: float) -> OpenAI:
         assert self._settings.openai_api_key is not None
-        return OpenAI(
-            api_key=self._settings.openai_api_key.get_secret_value(),
-            timeout=timeout_seconds,
-            max_retries=0,
-        )
+        client_kwargs: dict[str, Any] = {
+            "api_key": self._settings.openai_api_key.get_secret_value(),
+            "timeout": timeout_seconds,
+            "max_retries": 0,
+        }
+        if self._settings.openai_base_url:
+            client_kwargs["base_url"] = self._settings.openai_base_url
+        return OpenAI(**client_kwargs)
 
     def _execute_completion(
         self,

@@ -46,6 +46,7 @@ class Conversation(TenantScopedModel):
     subject: str = Field(min_length=1, max_length=240)
     summary: str = Field(default="", max_length=2000)
     channel: str = Field(default="web", max_length=40)
+    team: str = Field(default="Support", max_length=60)
     status: ConversationStatus = Field(default=ConversationStatus.OPEN)
     priority: PriorityLevel = Field(default=PriorityLevel.MEDIUM)
     sentiment: str | None = Field(default=None, max_length=32)

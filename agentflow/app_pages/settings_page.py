@@ -11,6 +11,7 @@ from config.settings import load_settings
 from database import collections as col
 from database.connection import DatabaseConnectionError, check_database_health, get_database
 from database.repositories import OrganizationRepository, UserRepository, coerce_object_id
+from services.integrations import get_all_integrations
 from utils.helpers import kpi_card, navigate_to, render_footer, section_header, status_badge
 
 
@@ -200,6 +201,57 @@ def render_settings_page() -> None:
                 st.caption(f"Diagnostic: {db_health.error}")
 
     with tab_channels:
+        st.subheader("Modular Integrations Hub")
+        st.caption(
+            "Integrations report Connected only after a live connectivity check succeeds. "
+            "Credentials are loaded strictly from .env or st.secrets and are never displayed."
+        )
+        check_cache: dict[str, dict[str, str]] = st.session_state.setdefault("integration_checks", {})
+        integrations = get_all_integrations(settings=settings)
+        int_cols = st.columns(2, gap="medium")
+        for idx, integration in enumerate(integrations):
+            cached = check_cache.get(integration.integration_key)
+            current = integration.status()
+            state = cached["state"] if cached else current.state
+            detail = cached["detail"] if cached else current.detail
+            variant = "active" if state == "Connected" else ("error" if state == "Failed" else "idle")
+            meta_lines = " &bull; ".join(
+                f"<strong>{k}:</strong> <code>{v}</code>" for k, v in current.metadata.items()
+            )
+            with int_cols[idx % 2]:
+                st.markdown(
+                    f"""
+                    <div class="af-card" style="margin-bottom:0.6rem;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+                        <div>
+                          <p class="af-card-title" style="margin:0;">{integration.display_name}</p>
+                          <span style="font-size:0.78rem;color:#A5AFC0;">{integration.category}</span>
+                        </div>
+                        {status_badge(state, variant=variant, show_dot=(state == "Connected"))}
+                      </div>
+                      <p class="af-card-body">{integration.description}</p>
+                      <p class="af-card-body" style="margin-top:0.4rem;font-size:0.82rem;">{meta_lines}</p>
+                      <p class="af-card-body" style="margin-top:0.35rem;font-size:0.84rem;">
+                        <strong>Check detail:</strong> {detail}
+                      </p>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    f"Test Connection ({integration.display_name})",
+                    key=f"test_integration_{integration.integration_key}",
+                    use_container_width=True,
+                ):
+                    with st.spinner(f"Testing {integration.display_name}..."):
+                        tested = integration.test_connection()
+                    check_cache[integration.integration_key] = {
+                        "state": tested.state,
+                        "detail": tested.detail,
+                    }
+                    st.rerun()
+
+        st.markdown("<div style='height:0.65rem'></div>", unsafe_allow_html=True)
         st.subheader("Messaging Channel Adapters")
         st.caption(
             "External messaging integrations only report connected when live transport credentials and webhooks are active. "

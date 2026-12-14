@@ -129,6 +129,7 @@ def create_conversation(
     subject: str,
     initial_message: str,
     channel: str = "web",
+    team: str = "Support",
     priority: PriorityLevel | str = PriorityLevel.MEDIUM,
     assigned_user_id: str | ObjectId | None = None,
     is_demo: bool = False,
@@ -173,6 +174,7 @@ def create_conversation(
                 subject=subject,
                 summary=initial_message.strip()[:240],
                 channel=channel.strip() or "web",
+                team=team.strip() or "Support",
                 status=ConversationStatus.OPEN,
                 priority=priority_enum,
                 sentiment=None,
@@ -610,6 +612,7 @@ def list_conversations(
     organization_id: str | ObjectId,
     status: str | None = None,
     priority: str | None = None,
+    team: str | None = None,
     assigned_user_id: str | ObjectId | None = None,
     search: str = "",
     include_demo: bool = True,
@@ -629,6 +632,8 @@ def list_conversations(
         filters["status"] = status
     if priority and priority != "all":
         filters["priority"] = priority
+    if team and team != "all":
+        filters["team"] = team
     if assigned_user_id:
         filters["assigned_user_id"] = coerce_object_id(assigned_user_id, "assigned_user_id")
     if search.strip():

@@ -13,16 +13,18 @@ class UserRole(StrEnum):
     """Role-based access levels across platform and tenant organizations."""
 
     SUPER_ADMIN = "super_admin"
+    OWNER = "owner"
+    ADMIN = "admin"
     ORG_ADMIN = "org_admin"
     MANAGER = "manager"
+    AGENT = "agent"
     SUPPORT_AGENT = "support_agent"
+    VIEWER = "viewer"
 
 
 _LEGACY_ROLE_ALIASES: dict[str, str] = {
-    "owner": UserRole.ORG_ADMIN.value,
-    "admin": UserRole.ORG_ADMIN.value,
     "agent_manager": UserRole.MANAGER.value,
-    "member": UserRole.SUPPORT_AGENT.value,
+    "member": UserRole.AGENT.value,
 }
 
 

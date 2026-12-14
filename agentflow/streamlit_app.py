@@ -12,12 +12,16 @@ from app_pages.accept_invite import render_accept_invite_page
 from app_pages.agents import render_agents_page
 from app_pages.ai_assistant import render_ai_assistant_page
 from app_pages.analytics import render_analytics_page
+from app_pages.billing import render_billing_page
 from app_pages.coming_soon import render_coming_soon_page
 from app_pages.contact import render_contact_page
 from app_pages.conversations import render_conversations_page
 from app_pages.customers import render_customers_page
+from app_pages.dashboard import render_dashboard_page
+from app_pages.enquiries_admin import render_enquiries_admin_page
 from app_pages.features import render_features_page
 from app_pages.home import render_home_page
+from app_pages.inbox import render_inbox_page
 from app_pages.knowledge_base import render_knowledge_base_page
 from app_pages.login import render_login_page
 from app_pages.notifications import render_notifications_page
@@ -32,8 +36,9 @@ from app_pages.solutions import render_solutions_page
 from app_pages.team import render_team_page
 from app_pages.workflows import render_workflows_page
 from backend.auth_service import get_active_session, logout_user
+from components.ui import demo_mode_badge
 from config.logging_config import configure_logging
-from config.permissions import ROLE_DISPLAY_NAMES
+from config.permissions import ROLE_DISPLAY_NAMES, has_permission
 from config.settings import load_settings
 from utils.helpers import load_css, status_badge
 
@@ -58,7 +63,7 @@ def main() -> None:
 
     page_icon = _resolve_icon("favicon.svg", "favicon.png") or ":material/hub:"
     st.set_page_config(
-        page_title="AgentFlow — Intelligent Agents. Seamless Workflows.",
+        page_title="AgentFlow — Empower Your Teams. Orchestrate Intelligence.",
         page_icon=page_icon,
         layout="wide",
         initial_sidebar_state="expanded",
@@ -107,8 +112,9 @@ def main() -> None:
             ),
             "contact": st.Page(
                 render_contact_page,
-                title="Contact",
+                title="Contact & Support",
                 icon=":material/mail:",
+                url_path="render_contact_page",
             ),
         }
         account_pages = {
@@ -138,13 +144,14 @@ def main() -> None:
         st.session_state["_af_pages"] = {**public_pages, **account_pages}
 
         with st.sidebar:
+            demo_html = f" {demo_mode_badge()}" if settings.demo_mode else ""
             st.markdown(
                 f"""
                 <div style="padding:0.25rem 0 0.75rem 0;">
                   <div style="font-size:0.78rem;color:#A5AFC0;margin-bottom:0.4rem;">
-                    Intelligent Agents. Seamless Workflows.
+                    Empower Your Teams. Orchestrate Intelligence.
                   </div>
-                  {status_badge(settings.app_env, variant="active")}
+                  {status_badge(settings.app_env, variant="active")}{demo_html}
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -177,80 +184,173 @@ def main() -> None:
 
         return st.Page(_page, title=title, icon=icon, url_path=url_path)
 
+    role_gated_pages: list[tuple[str, st.Page, str]] = [
+        (
+            "overview",
+            st.Page(
+                render_overview_page,
+                title="Overview",
+                icon=":material/space_dashboard:",
+                url_path="overview",
+                default=True,
+            ),
+            "overview:read",
+        ),
+        (
+            "command_center",
+            st.Page(
+                render_dashboard_page,
+                title="Command Center",
+                icon=":material/dashboard:",
+                url_path="dashboard",
+            ),
+            "overview:read",
+        ),
+        (
+            "ai_assistant",
+            st.Page(
+                render_ai_assistant_page,
+                title="AI Assistant",
+                icon=":material/smart_toy:",
+                url_path="ai-assistant",
+            ),
+            "conversations:reply",
+        ),
+        (
+            "ai_agents",
+            st.Page(
+                render_agents_page,
+                title="AI Agents",
+                icon=":material/psychology:",
+                url_path="ai-agents",
+            ),
+            "agents:read",
+        ),
+        (
+            "agent_orchestration",
+            st.Page(
+                render_orchestration_page,
+                title="Agent Orchestration",
+                icon=":material/hub:",
+                url_path="agent-orchestration",
+            ),
+            "workflows:read",
+        ),
+        (
+            "customers",
+            st.Page(
+                render_customers_page,
+                title="Customers",
+                icon=":material/contacts:",
+                url_path="customers",
+            ),
+            "customers:read",
+        ),
+        (
+            "conversations",
+            st.Page(
+                render_conversations_page,
+                title="Conversations",
+                icon=":material/forum:",
+                url_path="conversations",
+            ),
+            "conversations:read",
+        ),
+        (
+            "inbox",
+            st.Page(
+                render_inbox_page,
+                title="CX Inbox",
+                icon=":material/inbox:",
+                url_path="inbox",
+            ),
+            "conversations:read",
+        ),
+        (
+            "workflows",
+            st.Page(
+                render_workflows_page,
+                title="Workflows",
+                icon=":material/account_tree:",
+                url_path="workflows",
+            ),
+            "workflows:read",
+        ),
+        (
+            "knowledge_base",
+            st.Page(
+                render_knowledge_base_page,
+                title="Knowledge Base",
+                icon=":material/menu_book:",
+                url_path="knowledge-base",
+            ),
+            "knowledge:read",
+        ),
+        (
+            "analytics",
+            st.Page(
+                render_analytics_page,
+                title="Analytics",
+                icon=":material/monitoring:",
+                url_path="analytics",
+            ),
+            "analytics:read",
+        ),
+        (
+            "team",
+            st.Page(
+                render_team_page,
+                title="Team Management",
+                icon=":material/group:",
+                url_path="team-management",
+            ),
+            "team:read",
+        ),
+        (
+            "notifications",
+            st.Page(
+                render_notifications_page,
+                title="Notifications",
+                icon=":material/notifications:",
+                url_path="notifications",
+            ),
+            "overview:read",
+        ),
+        (
+            "enquiries",
+            st.Page(
+                render_enquiries_admin_page,
+                title="Support Enquiries",
+                icon=":material/support_agent:",
+                url_path="enquiries",
+            ),
+            "enquiries.manage",
+        ),
+        (
+            "billing",
+            st.Page(
+                render_billing_page,
+                title="Billing & Usage",
+                icon=":material/credit_card:",
+                url_path="billing-usage",
+            ),
+            "billing:read",
+        ),
+        (
+            "settings",
+            st.Page(
+                render_settings_page,
+                title="Settings",
+                icon=":material/settings:",
+                url_path="settings",
+            ),
+            "settings:manage",
+        ),
+    ]
     workspace_pages = {
-        "overview": st.Page(
-            render_overview_page,
-            title="Overview",
-            icon=":material/space_dashboard:",
-            url_path="overview",
-            default=True,
-        ),
-        "ai_assistant": st.Page(
-            render_ai_assistant_page,
-            title="AI Assistant",
-            icon=":material/smart_toy:",
-            url_path="ai-assistant",
-        ),
-        "ai_agents": st.Page(
-            render_agents_page,
-            title="AI Agents",
-            icon=":material/psychology:",
-            url_path="ai-agents",
-        ),
-        "agent_orchestration": st.Page(
-            render_orchestration_page,
-            title="Agent Orchestration",
-            icon=":material/hub:",
-            url_path="agent-orchestration",
-        ),
-        "customers": st.Page(
-            render_customers_page,
-            title="Customers",
-            icon=":material/contacts:",
-            url_path="customers",
-        ),
-        "conversations": st.Page(
-            render_conversations_page,
-            title="Conversations",
-            icon=":material/forum:",
-            url_path="conversations",
-        ),
-        "workflows": st.Page(
-            render_workflows_page,
-            title="Workflows",
-            icon=":material/account_tree:",
-            url_path="workflows",
-        ),
-        "knowledge_base": st.Page(
-            render_knowledge_base_page,
-            title="Knowledge Base",
-            icon=":material/menu_book:",
-            url_path="knowledge-base",
-        ),
-        "analytics": st.Page(
-            render_analytics_page,
-            title="Analytics",
-            icon=":material/monitoring:",
-            url_path="analytics",
-        ),
-        "team": st.Page(
-            render_team_page,
-            title="Team Management",
-            icon=":material/group:",
-            url_path="team-management",
-        ),
-        "notifications": st.Page(
-            render_notifications_page,
-            title="Notifications",
-            icon=":material/notifications:",
-            url_path="notifications",
-        ),
-        "settings": st.Page(
-            render_settings_page,
-            title="Settings",
-            icon=":material/settings:",
-            url_path="settings",
-        ),
+        key: page
+        for key, page, req_perm in role_gated_pages
+        if has_permission(session.role, req_perm)
     }
     account_profile_page = st.Page(
         render_profile_page,
@@ -261,6 +361,7 @@ def main() -> None:
     st.session_state["_af_pages"] = {**workspace_pages, "profile": account_profile_page}
 
     role_label = ROLE_DISPLAY_NAMES.get(session.role, session.role.value)
+    demo_banner = f" {demo_mode_badge()}" if settings.demo_mode else ""
     with st.sidebar:
         st.markdown(
             f"""
@@ -271,7 +372,7 @@ def main() -> None:
               <div style="font-weight:700;margin:0.2rem 0 0.35rem 0;">
                 {html.escape(session.full_name)}
               </div>
-              {status_badge(role_label, variant="active")}
+              {status_badge(role_label, variant="active")}{demo_banner}
             </div>
             """,
             unsafe_allow_html=True,

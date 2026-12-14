@@ -32,6 +32,12 @@ _STATUS_VARIANTS: frozenset[str] = frozenset(
         "high",
         "critical",
         "demo",
+        "info",
+        "owner",
+        "admin",
+        "manager",
+        "agent",
+        "viewer",
     }
 )
 

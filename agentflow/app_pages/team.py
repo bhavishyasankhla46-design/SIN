@@ -20,6 +20,7 @@ from config.permissions import ASSIGNABLE_ORG_ROLES, ROLE_DISPLAY_NAMES, has_per
 from config.settings import load_settings
 from models.organization import InvitationStatus
 from models.user import UserRole
+from services.team_service import get_team_activity_feed
 from utils.helpers import render_footer, section_header, status_badge
 
 
@@ -204,45 +205,52 @@ def render_team_page() -> None:
                             else:
                                 st.error(rev.message)
 
-    if can_view_audit:
-        st.divider()
-        st.subheader("Recent Security Audit Logs")
-        logs = list_recent_audit_logs(
+    st.divider()
+    st.subheader("Team Activity Feed")
+    activity_logs = (
+        list_recent_audit_logs(
             actor_role=session.role,
             organization_id=session.organization_id,
             limit=20,
         )
-        if not logs:
-            st.caption("No audit events recorded yet.")
-        else:
-            rows_html = "".join(
-                f"""
-                <tr>
-                  <td class="af-mono">{html.escape(log.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td>
-                  <td><strong>{html.escape(log.action)}</strong></td>
-                  <td class="af-muted">{html.escape(log.resource_type)}</td>
-                  <td class="af-muted af-mono">{html.escape(str(log.details))}</td>
-                </tr>
-                """
-                for log in logs
-            )
-            st.markdown(
-                f"""
-                <div class="af-table-wrap">
-                  <table class="af-table">
-                    <thead>
-                      <tr>
-                        <th>Timestamp</th>
-                        <th>Action</th>
-                        <th>Resource</th>
-                        <th>Details</th>
-                      </tr>
-                    </thead>
-                    <tbody>{rows_html}</tbody>
-                  </table>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+        if can_view_audit
+        else get_team_activity_feed(
+            actor_role=session.role,
+            organization_id=session.organization_id,
+            limit=20,
+        )
+    )
+    if not activity_logs:
+        st.caption("No team activity events recorded yet.")
+    else:
+        rows_html = "".join(
+            f"""
+            <tr>
+              <td class="af-mono">{html.escape(log.created_at.strftime('%Y-%m-%d %H:%M UTC'))}</td>
+              <td><strong>{html.escape(log.action)}</strong></td>
+              <td class="af-muted">{html.escape(log.resource_type)}</td>
+              <td class="af-muted af-mono">{html.escape(str(log.details))}</td>
+            </tr>
+            """
+            for log in activity_logs
+        )
+        st.markdown(
+            f"""
+            <div class="af-table-wrap">
+              <table class="af-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Resource</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>{rows_html}</tbody>
+              </table>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     render_footer()

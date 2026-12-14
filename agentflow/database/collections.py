@@ -65,3 +65,29 @@ SECURITY_TTL_COLLECTIONS: tuple[str, ...] = (
     PASSWORD_RESET_TOKENS,
     RATE_LIMITS,
 )
+
+# Extended SaaS platform collections added for memberships, billing/usage, enquiries, and agent registry
+MEMBERSHIPS: str = "memberships"
+AGENTS: str = "agents"
+ENQUIRIES: str = "enquiries"
+SUBSCRIPTIONS: str = "subscriptions"
+USAGE_RECORDS: str = "usage_records"
+
+PLATFORM_EXTENSION_COLLECTIONS: tuple[str, ...] = (
+    MEMBERSHIPS,
+    AGENTS,
+    ENQUIRIES,
+    SUBSCRIPTIONS,
+    USAGE_RECORDS,
+)
+
+TENANT_SCOPED_EXTENSION_COLLECTIONS: tuple[str, ...] = (
+    MEMBERSHIPS,
+    AGENTS,
+    SUBSCRIPTIONS,
+    USAGE_RECORDS,
+)
+
+ALL_MANAGED_COLLECTIONS: tuple[str, ...] = (
+    ALL_COLLECTIONS + PLATFORM_EXTENSION_COLLECTIONS + SECURITY_TTL_COLLECTIONS
+)

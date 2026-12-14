@@ -16,7 +16,11 @@ from pymongo.errors import CollectionInvalid, PyMongoError
 
 from config.logging_config import configure_logging, get_logger
 from config.settings import load_settings
-from database.collections import ALL_COLLECTIONS, SECURITY_TTL_COLLECTIONS
+from database.collections import (
+    ALL_COLLECTIONS,
+    PLATFORM_EXTENSION_COLLECTIONS,
+    SECURITY_TTL_COLLECTIONS,
+)
 from database.connection import DatabaseConnectionError, check_database_health, get_database
 from database.indexes import ensure_indexes
 
@@ -39,7 +43,7 @@ def ensure_collections(db: Database) -> tuple[list[str], list[str]]:
     created: list[str] = []
     already_present: list[str] = []
 
-    for name in (*ALL_COLLECTIONS, *SECURITY_TTL_COLLECTIONS):
+    for name in (*ALL_COLLECTIONS, *PLATFORM_EXTENSION_COLLECTIONS, *SECURITY_TTL_COLLECTIONS):
         if name in existing:
             already_present.append(name)
             continue

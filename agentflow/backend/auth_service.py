@@ -32,12 +32,15 @@ from database.repositories import (
     AuditLogRepository,
     DuplicateRecordError,
     InvitationRepository,
+    MembershipRepository,
     OrganizationRepository,
+    SubscriptionRepository,
     UserRepository,
     coerce_object_id,
 )
 from models.base import utc_now
-from models.organization import Invitation, InvitationStatus, Organization, PlanTier
+from models.operations import Subscription
+from models.organization import Invitation, InvitationStatus, Membership, Organization, PlanTier
 from models.user import PasswordResetToken, User, UserRole, normalize_user_role
 
 logger = get_logger(__name__)
@@ -81,6 +84,7 @@ class AuthResult(BaseModel):
     session: AuthSession | None = None
     user: User | None = None
     organization: Organization | None = None
+    membership: Membership | None = None
 
 
 class PasswordResetRequestResult(BaseModel):
@@ -342,6 +346,26 @@ def register_organization_admin(
         )
         org = org.model_copy(update={"owner_id": user.id})
 
+        membership = MembershipRepository(target_db[col.MEMBERSHIPS]).create(
+            org.id,
+            Membership(
+                organization_id=org.id,
+                user_id=user.id,
+                role=UserRole.OWNER,
+                status="active",
+            ),
+        )
+        SubscriptionRepository(target_db[col.SUBSCRIPTIONS]).create(
+            org.id,
+            Subscription(
+                organization_id=org.id,
+                plan=PlanTier.STARTER,
+                status="active",
+                seat_limit=5,
+                monthly_token_quota=250000,
+            ),
+        )
+
         _record_audit(
             target_db,
             organization_id=org.id,
@@ -358,6 +382,7 @@ def register_organization_admin(
             session=session,
             user=user,
             organization=org,
+            membership=membership,
         )
     except DuplicateRecordError:
         return AuthResult(
@@ -778,8 +803,14 @@ def create_invitation(
         target_role = normalize_user_role(role)
         if target_role == UserRole.SUPER_ADMIN or target_role not in ASSIGNABLE_ORG_ROLES:
             raise PermissionDeniedError("Invitations cannot assign Super Admin role.")
-        if target_role == UserRole.ORG_ADMIN:
-            require_role(verified_actor_role, UserRole.SUPER_ADMIN, UserRole.ORG_ADMIN)
+        if target_role in {UserRole.OWNER, UserRole.ADMIN, UserRole.ORG_ADMIN}:
+            require_role(
+                verified_actor_role,
+                UserRole.SUPER_ADMIN,
+                UserRole.OWNER,
+                UserRole.ADMIN,
+                UserRole.ORG_ADMIN,
+            )
     except (PermissionDeniedError, ValueError) as exc:
         return InvitationCreateResult(
             ok=False,
@@ -793,6 +824,18 @@ def create_invitation(
         target_db = db if db is not None else get_database(settings=cfg)
         org_oid = coerce_object_id(organization_id, "organization_id")
         actor_oid = coerce_object_id(actor_user_id, "actor_user_id")
+
+        from services.billing_service import PlanLimitExceededError, enforce_plan_limit
+
+        try:
+            enforce_plan_limit(target_db, organization_id=org_oid, limit_type="team_seats")
+        except PlanLimitExceededError as exc:
+            return InvitationCreateResult(
+                ok=False,
+                message=str(exc),
+                smtp_configured=smtp_ready,
+                error="plan_limit_exceeded",
+            )
 
         if target_db[col.USERS].find_one({"email": cleaned_email}) is not None:
             return InvitationCreateResult(
@@ -960,6 +1003,17 @@ def accept_invitation(
         if org is None:
             return AuthResult(ok=False, message="Organization not found.", error="organization_missing")
 
+        membership = MembershipRepository(target_db[col.MEMBERSHIPS]).create(
+            invitation.organization_id,
+            Membership(
+                organization_id=invitation.organization_id,
+                user_id=user.id,
+                role=user.role,
+                status="active",
+                invited_by=invitation.invited_by,
+            ),
+        )
+
         _record_audit(
             target_db,
             organization_id=invitation.organization_id,
@@ -976,6 +1030,7 @@ def accept_invitation(
             session=session,
             user=user,
             organization=org,
+            membership=membership,
         )
     except (DatabaseConnectionError, DuplicateRecordError, PyMongoError, ValueError) as exc:
         logger.error("Failed to accept invitation: %s", exc)
@@ -1067,19 +1122,27 @@ def change_member_role(
         if target_user is None:
             return ServiceActionResult(ok=False, message="Member not found in your organization.")
 
-        if target_user.role == UserRole.ORG_ADMIN and target_role != UserRole.ORG_ADMIN:
+        admin_like_roles = {UserRole.OWNER, UserRole.ADMIN, UserRole.ORG_ADMIN}
+        if target_user.role in admin_like_roles and target_role not in admin_like_roles:
             active_admins = user_repo.count(
                 org_oid,
-                {"role": UserRole.ORG_ADMIN.value, "is_active": True},
+                {
+                    "role": {"$in": [r.value for r in admin_like_roles]},
+                    "is_active": True,
+                },
             )
             if active_admins <= 1:
                 return ServiceActionResult(
                     ok=False,
-                    message="Cannot demote the sole active Organization Admin.",
+                    message="Cannot demote the sole active Organization Admin / Owner.",
                 )
 
         previous_role = target_user.role
         user_repo.update_by_id(org_oid, target_oid, {"role": target_role.value})
+        mem_repo = MembershipRepository(target_db[col.MEMBERSHIPS])
+        existing_mem = mem_repo.find_one(org_oid, {"user_id": target_oid})
+        if existing_mem and existing_mem.id is not None:
+            mem_repo.update_by_id(org_oid, existing_mem.id, {"role": target_role.value})
         _record_audit(
             target_db,
             organization_id=org_oid,
@@ -1123,6 +1186,14 @@ def set_member_active(
             return ServiceActionResult(ok=False, message="Member not found in your organization.")
 
         user_repo.update_by_id(org_oid, target_oid, {"is_active": is_active})
+        mem_repo = MembershipRepository(target_db[col.MEMBERSHIPS])
+        existing_mem = mem_repo.find_one(org_oid, {"user_id": target_oid})
+        if existing_mem and existing_mem.id is not None:
+            mem_repo.update_by_id(
+                org_oid,
+                existing_mem.id,
+                {"status": "active" if is_active else "suspended"},
+            )
         _record_audit(
             target_db,
             organization_id=org_oid,

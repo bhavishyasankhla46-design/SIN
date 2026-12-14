@@ -17,8 +17,16 @@ from models.agent import AgentExecution, AIAgent, AssistantTask
 from models.base import BaseMongoModel, TenantScopedModel, utc_now
 from models.conversation import Conversation, Message
 from models.customer import Customer
-from models.operations import AnalyticsRecord, AuditLog, KnowledgeDocument, Notification
-from models.organization import Invitation, Organization
+from models.operations import (
+    AnalyticsRecord,
+    AuditLog,
+    Enquiry,
+    KnowledgeDocument,
+    Notification,
+    Subscription,
+    UsageRecord,
+)
+from models.organization import Invitation, Membership, Organization
 from models.user import User
 from models.workflow import Workflow, WorkflowExecution
 
@@ -93,6 +101,12 @@ class BaseRepository(Generic[TenantModelT]):
         """Inject `organization_id` into a query filter and reject conflicting tenant scopes."""
         org_oid = self._validate_org_id(organization_id)
         query: dict[str, Any] = dict(filters) if filters else {}
+        if "org_id" in query:
+            supplied_alias = coerce_object_id(query.pop("org_id"), field_name="org_id")
+            if supplied_alias != org_oid:
+                raise TenantScopeError(
+                    "Cross-organization filter rejected: filter org_id does not match caller scope."
+                )
         if "organization_id" in query:
             supplied_oid = coerce_object_id(query["organization_id"], field_name="organization_id")
             if supplied_oid != org_oid:
@@ -431,3 +445,122 @@ class AuditLogRepository(BaseRepository[AuditLog]):
 
     def __init__(self, collection: Collection[dict[str, Any]]) -> None:
         super().__init__(collection, AuditLog)
+
+
+class MembershipRepository(BaseRepository[Membership]):
+    """Organization-scoped repository for `memberships`."""
+
+    def __init__(self, collection: Collection[dict[str, Any]]) -> None:
+        super().__init__(collection, Membership)
+
+
+class AgentRepository(BaseRepository[AIAgent]):
+    """Organization-scoped repository for `agents` / `ai_agents`."""
+
+    def __init__(self, collection: Collection[dict[str, Any]]) -> None:
+        super().__init__(collection, AIAgent)
+
+
+class SubscriptionRepository(BaseRepository[Subscription]):
+    """Organization-scoped repository for `subscriptions`."""
+
+    def __init__(self, collection: Collection[dict[str, Any]]) -> None:
+        super().__init__(collection, Subscription)
+
+
+class UsageRecordRepository(BaseRepository[UsageRecord]):
+    """Organization-scoped repository for `usage_records`."""
+
+    def __init__(self, collection: Collection[dict[str, Any]]) -> None:
+        super().__init__(collection, UsageRecord)
+
+
+class EnquiryRepository:
+    """Repository for `enquiries` supporting public contact submissions, tracking, and admin triage."""
+
+    def __init__(self, collection: Collection[dict[str, Any]]) -> None:
+        self._collection = collection
+
+    def create(self, payload: Enquiry | Mapping[str, Any]) -> Enquiry:
+        model = payload if isinstance(payload, Enquiry) else Enquiry.model_validate(dict(payload))
+        doc = model.to_mongo(exclude_none=True)
+        res = self._collection.insert_one(doc)
+        doc["_id"] = res.inserted_id
+        return Enquiry.from_mongo(doc)
+
+    def find_by_enquiry_id(self, enquiry_id: str) -> Enquiry | None:
+        cleaned = (enquiry_id or "").strip().upper()
+        if not cleaned:
+            return None
+        doc = self._collection.find_one({"enquiry_id": cleaned})
+        return Enquiry.from_mongo(doc) if doc is not None else None
+
+    def find_for_tracking(self, enquiry_id: str, email: str) -> Enquiry | None:
+        """Strictly require matching `enquiry_id` AND `email` for public tracking."""
+        cleaned_id = (enquiry_id or "").strip().upper()
+        cleaned_email = (email or "").strip().lower()
+        if not cleaned_id or not cleaned_email:
+            return None
+        doc = self._collection.find_one({"enquiry_id": cleaned_id, "email": cleaned_email})
+        return Enquiry.from_mongo(doc) if doc is not None else None
+
+    def find_many(
+        self,
+        *,
+        organization_id: str | ObjectId | None = None,
+        filters: Mapping[str, Any] | None = None,
+        limit: int = 100,
+        skip: int = 0,
+    ) -> list[Enquiry]:
+        query: dict[str, Any] = dict(filters) if filters else {}
+        if organization_id is not None:
+            query["organization_id"] = coerce_object_id(organization_id, "organization_id")
+        cursor = (
+            self._collection.find(query)
+            .sort([("created_at", DESCENDING)])
+            .skip(max(0, skip))
+            .limit(max(1, min(limit, 500)))
+        )
+        return [Enquiry.from_mongo(doc) for doc in cursor]
+
+    def count(self, filters: Mapping[str, Any] | None = None) -> int:
+        query = dict(filters) if filters else {}
+        return int(self._collection.count_documents(query))
+
+    def paginate(
+        self,
+        *,
+        filters: Mapping[str, Any] | None = None,
+        page: int = 1,
+        page_size: int = 15,
+    ) -> PaginatedResult[Enquiry]:
+        safe_page = max(1, page)
+        safe_size = max(1, min(page_size, 100))
+        total = self.count(filters)
+        total_pages = max(1, math.ceil(total / safe_size)) if total > 0 else 0
+        skip = (safe_page - 1) * safe_size
+        items = self.find_many(filters=filters, limit=safe_size, skip=skip)
+        return PaginatedResult(
+            items=items,
+            total=total,
+            page=safe_page,
+            page_size=safe_size,
+            total_pages=total_pages,
+            has_next=safe_page < total_pages,
+            has_prev=safe_page > 1 and total_pages > 0,
+        )
+
+    def update_by_enquiry_id(
+        self,
+        enquiry_id: str,
+        updates: Mapping[str, Any],
+    ) -> Enquiry | None:
+        cleaned = (enquiry_id or "").strip().upper()
+        if not cleaned:
+            return None
+        patch = dict(updates)
+        patch["updated_at"] = utc_now()
+        result = self._collection.update_one({"enquiry_id": cleaned}, {"$set": patch})
+        if int(getattr(result, "matched_count", 0)) == 0:
+            return None
+        return self.find_by_enquiry_id(cleaned)

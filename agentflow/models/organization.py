@@ -13,6 +13,7 @@ from models.user import UserRole, normalize_user_role
 class PlanTier(StrEnum):
     """Supported SaaS workspace subscription tiers."""
 
+    FREE = "free"
     STARTER = "starter"
     PRO = "pro"
     ENTERPRISE = "enterprise"
@@ -61,4 +62,20 @@ class Invitation(TenantScopedModel):
     @classmethod
     def coerce_invite_role(cls, value: UserRole | str) -> UserRole:
         """Validate invited role against canonical UserRole values."""
+        return normalize_user_role(value)
+
+
+class Membership(TenantScopedModel):
+    """Organization membership binding a user to a tenant workspace (`memberships` collection)."""
+
+    user_id: PyObjectId
+    role: UserRole = Field(default=UserRole.AGENT)
+    status: str = Field(default="active", max_length=32)
+    invited_by: PyObjectId | None = Field(default=None)
+    joined_at: UTCDatetime = Field(default_factory=utc_now)
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def coerce_membership_role(cls, value: UserRole | str) -> UserRole:
+        """Normalize membership role values into canonical `UserRole` members."""
         return normalize_user_role(value)

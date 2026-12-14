@@ -49,6 +49,7 @@ class Settings(BaseModel):
     app_env: str = Field(default="development")
     app_name: str = Field(default="AgentFlow")
     log_level: str = Field(default="INFO")
+    demo_mode: bool = Field(default=False)
 
     mongodb_uri: SecretStr | None = Field(default=None)
     mongodb_db_name: str = Field(default="agentflow")
@@ -56,6 +57,8 @@ class Settings(BaseModel):
 
     openai_api_key: SecretStr | None = Field(default=None)
     openai_model: str = Field(default="gpt-4o-mini")
+    openai_base_url: str | None = Field(default=None)
+    webhook_secret: SecretStr | None = Field(default=None)
 
     app_secret_key: SecretStr | None = Field(default=None)
     session_ttl_minutes: int = Field(default=480, ge=5, le=10080)
@@ -198,11 +201,14 @@ def load_settings(
 
     mongodb_uri_raw = _resolve_value("MONGODB_URI", secrets_map)
     openai_key_raw = _resolve_value("OPENAI_API_KEY", secrets_map)
+    openai_base_url_raw = _resolve_value("OPENAI_BASE_URL", secrets_map)
+    webhook_secret_raw = _resolve_value("AGENTFLOW_WEBHOOK_SECRET", secrets_map)
     app_secret_raw = _resolve_value("APP_SECRET_KEY", secrets_map)
     smtp_pass_raw = _resolve_value("SMTP_PASSWORD", secrets_map)
     super_admin_pass_raw = _resolve_value("SUPER_ADMIN_PASSWORD", secrets_map)
 
     ttl_raw = _resolve_value("SESSION_TTL_MINUTES", secrets_map, default="480") or "480"
+    demo_mode_raw = (_resolve_value("DEMO_MODE", secrets_map, default="false") or "false").lower()
     smtp_port_raw = _resolve_value("SMTP_PORT", secrets_map, default="587") or "587"
     smtp_tls_raw = (_resolve_value("SMTP_USE_TLS", secrets_map, default="true") or "true").lower()
 
@@ -210,11 +216,14 @@ def load_settings(
         app_env=_resolve_value("APP_ENV", secrets_map, default="development") or "development",
         app_name=_resolve_value("APP_NAME", secrets_map, default="AgentFlow") or "AgentFlow",
         log_level=_resolve_value("LOG_LEVEL", secrets_map, default="INFO") or "INFO",
+        demo_mode=demo_mode_raw in {"1", "true", "yes", "on"},
         mongodb_uri=SecretStr(mongodb_uri_raw) if mongodb_uri_raw else None,
         mongodb_db_name=_resolve_value("MONGODB_DB_NAME", secrets_map, default="agentflow") or "agentflow",
         mongodb_test_db_name=_resolve_value("MONGODB_TEST_DB_NAME", secrets_map, default="agentflow_test") or "agentflow_test",
         openai_api_key=SecretStr(openai_key_raw) if openai_key_raw else None,
         openai_model=_resolve_value("OPENAI_MODEL", secrets_map, default="gpt-4o-mini") or "gpt-4o-mini",
+        openai_base_url=openai_base_url_raw,
+        webhook_secret=SecretStr(webhook_secret_raw) if webhook_secret_raw else None,
         app_secret_key=SecretStr(app_secret_raw) if app_secret_raw else None,
         session_ttl_minutes=int(ttl_raw),
         app_base_url=_resolve_value("APP_BASE_URL", secrets_map, default="http://localhost:8501") or "http://localhost:8501",

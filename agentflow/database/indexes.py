@@ -302,6 +302,81 @@ COLLECTION_INDEXES: dict[str, tuple[IndexSpec, ...]] = {
             unique=True,
         ),
     ),
+    col.MEMBERSHIPS: (
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("user_id", ASCENDING)),
+            name="uq_memberships_org_user",
+            unique=True,
+        ),
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("role", ASCENDING)),
+            name="ix_memberships_org_role",
+        ),
+        IndexSpec(
+            keys=(("user_id", ASCENDING), ("status", ASCENDING)),
+            name="ix_memberships_user_status",
+        ),
+    ),
+    col.AGENTS: (
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("status", ASCENDING)),
+            name="ix_agents_org_status",
+        ),
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("name", ASCENDING)),
+            name="ix_agents_org_name",
+        ),
+    ),
+    col.ENQUIRIES: (
+        IndexSpec(
+            keys=(("enquiry_id", ASCENDING),),
+            name="uq_enquiries_enquiry_id",
+            unique=True,
+            sparse=True,
+        ),
+        IndexSpec(
+            keys=(("status", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_enquiries_status_created",
+        ),
+        IndexSpec(
+            keys=(("enquiry_type", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_enquiries_type_created",
+        ),
+        IndexSpec(
+            keys=(("priority", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_enquiries_priority_created",
+        ),
+        IndexSpec(
+            keys=(("email", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_enquiries_email_created",
+        ),
+        IndexSpec(
+            keys=(("content_hash", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_enquiries_content_hash",
+        ),
+    ),
+    col.SUBSCRIPTIONS: (
+        IndexSpec(
+            keys=(("organization_id", ASCENDING),),
+            name="uq_subscriptions_org",
+            unique=True,
+        ),
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("status", ASCENDING)),
+            name="ix_subscriptions_org_status",
+        ),
+    ),
+    col.USAGE_RECORDS: (
+        IndexSpec(
+            keys=(("organization_id", ASCENDING), ("metric_name", ASCENDING), ("created_at", DESCENDING)),
+            name="ix_usage_records_org_metric_created",
+        ),
+        IndexSpec(
+            keys=(("expires_at", ASCENDING),),
+            name="ttl_usage_records_expires",
+            expire_after_seconds=0,
+        ),
+    ),
 }
 
 

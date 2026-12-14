@@ -10,8 +10,16 @@ from models.conversation import (
     PriorityLevel,
 )
 from models.customer import ContactStatus, ContactSubmission, Customer, CustomerStatus
-from models.operations import AnalyticsRecord, AuditLog, KnowledgeDocument, Notification
-from models.organization import Invitation, InvitationStatus, Organization, PlanTier
+from models.operations import (
+    AnalyticsRecord,
+    AuditLog,
+    Enquiry,
+    KnowledgeDocument,
+    Notification,
+    Subscription,
+    UsageRecord,
+)
+from models.organization import Invitation, InvitationStatus, Membership, Organization, PlanTier
 from models.user import PasswordResetToken, RateLimitRecord, User, UserRole, normalize_user_role
 from models.workflow import Workflow, WorkflowExecution, WorkflowStatus, WorkflowStep
 
@@ -29,10 +37,12 @@ __all__ = [
     "ConversationStatus",
     "Customer",
     "CustomerStatus",
+    "Enquiry",
     "ExecutionStatus",
     "Invitation",
     "InvitationStatus",
     "KnowledgeDocument",
+    "Membership",
     "Message",
     "MessageSender",
     "Notification",
@@ -42,8 +52,10 @@ __all__ = [
     "PriorityLevel",
     "PyObjectId",
     "RateLimitRecord",
+    "Subscription",
     "TenantScopedModel",
     "UTCDatetime",
+    "UsageRecord",
     "User",
     "UserRole",
     "Workflow",

@@ -35,7 +35,7 @@ def test_navigation_buttons_switch_pages_without_exceptions() -> None:
     book_demo.click().run()
     assert not at.exception
     rendered_contact = "\n".join(block.value for block in at.markdown)
-    assert "Contact &amp; Book a Demo" in rendered_contact
+    assert "build better customer experiences." in rendered_contact
 
     at2 = AppTest.from_file(str(APP_PATH), default_timeout=15)
     at2.run()

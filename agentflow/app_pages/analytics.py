@@ -219,7 +219,11 @@ def render_analytics_page() -> None:
             f"{m.automation_success_rate:.1f}%" if m.automation_success_rate is not None else "No runs",
         )
     with r2[3]:
-        kpi_card("AI Tokens Consumed", f"{m.total_tokens:,}")
+        kpi_card(
+            "AI Usage & Est. Cost",
+            f"{m.total_tokens:,} tok",
+            delta=f"{m.ai_calls_count} calls • ${m.estimated_cost_usd:.4f} (estimate)",
+        )
 
     st.markdown("<div style='height:0.65rem'></div>", unsafe_allow_html=True)
 
@@ -294,7 +298,21 @@ def render_analytics_page() -> None:
             )
             st.plotly_chart(_style_fig(fig_auto, "Automation Outcomes (Agent vs Workflow)"), use_container_width=True)
 
-    # Detailed Breakdowns: Agents, Workflows, Team
+    # Detailed Breakdowns: AI Usage, Agents, Workflows, Team
+    ai_usage_df = getattr(report, "ai_usage_by_day", None)
+    if ai_usage_df is not None and not ai_usage_df.empty:
+        fig_ai = px.bar(
+            ai_usage_df,
+            x="date",
+            y="total_tokens",
+            hover_data=["calls", "estimated_cost_usd"],
+            color_discrete_sequence=["#24E6D0"],
+        )
+        st.plotly_chart(
+            _style_fig(fig_ai, "AI Token Usage by Day (Cost is an Estimate)"),
+            use_container_width=True,
+        )
+
     tab_agents, tab_workflows, tab_team = st.tabs(
         ["AI Agent Metrics", "Workflow Metrics", "Team Performance"]
     )

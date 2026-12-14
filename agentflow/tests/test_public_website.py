@@ -132,7 +132,7 @@ def test_contact_service_validation_spam_and_persistence() -> None:
         ("app_pages.solutions", "render_solutions_page", "Enterprise Operations"),
         ("app_pages.pricing", "render_pricing_page", "Plan Feature Comparison"),
         ("app_pages.about", "render_about_page", "Strict Tenant Isolation"),
-        ("app_pages.contact", "render_contact_page", "Contact &amp; Book a Demo"),
+        ("app_pages.contact", "render_contact_page", "build better customer experiences."),
     ],
 )
 def test_all_public_page_renderers_execute_cleanly(

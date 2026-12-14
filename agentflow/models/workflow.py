@@ -23,6 +23,9 @@ class WorkflowTriggerType(StrEnum):
     """Supported triggers for automated workflows."""
 
     MANUAL = "manual"
+    NEW_ENQUIRY = "new_enquiry"
+    NEW_CONVERSATION = "new_conversation"
+    WEBHOOK = "webhook"
     MESSAGE_RECEIVED = "message_received"
     NEGATIVE_MESSAGE = "negative_message"
     CONVERSATION_CREATED = "conversation_created"
@@ -55,7 +58,9 @@ class Workflow(TenantScopedModel):
     name: str = Field(min_length=2, max_length=120)
     description: str = Field(default="", max_length=600)
     trigger_type: str = Field(default=WorkflowTriggerType.MANUAL.value, max_length=60)
+    condition_expression: str | None = Field(default=None, max_length=400)
     conditions: list[WorkflowCondition] = Field(default_factory=list)
+    allowed_webhook_domains: list[str] = Field(default_factory=list)
     assigned_user_id: PyObjectId | None = Field(default=None)
     requires_manual_approval: bool = Field(default=False)
     status: WorkflowStatus = Field(default=WorkflowStatus.DRAFT)
@@ -80,6 +85,7 @@ class WorkflowExecution(TenantScopedModel):
     max_tokens: int = Field(default=20000, ge=1)
     requires_approval: bool = Field(default=False)
     approval_status: str = Field(default="not_required", max_length=32)
+    dry_run: bool = Field(default=False)
     pending_reply: str | None = Field(default=None, max_length=10000)
     context_snapshot: dict[str, Any] = Field(default_factory=dict)
     started_at: UTCDatetime | None = Field(default=None)
